@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku · jdunne.au</title>
+<meta name="description" content="Sudoku in the browser: four levels, a daily puzzle, pencil marks, and links to send a puzzle to a friend.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one column. Header with status, the board, tool buttons, then the 1–9 pad. Same palette as the rest of games.jdunne.au. */
+:root{
+  --bg:#eef0ec; --fg:#1d2420; --muted:#5d6a62; --panel:#ffffff; --line:#d5dbd6; --accent:#2f5d4a; --onAccent:#fff;
+  --cell:#fffdf7; --thick:#1d2420; --thin:#c3cbc5; --given:#1d2420; --entry:#2a6fb0; --note:#5d6a62;
+  --peer:#e7ede8; --same:#cfe3d7; --sel:#a9d3bd; --bad:#b3261e; --badBg:#f7dedb; --hint:#8a5a12;
+  --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
+  --cell:#1a201d; --thick:#c9d3cc; --thin:#36413b; --given:#e7ece8; --entry:#7fb8ec; --note:#9aa79f;
+  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
+  --cell:#1a201d; --thick:#c9d3cc; --thin:#36413b; --given:#e7ece8; --entry:#7fb8ec; --note:#9aa79f;
+  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-highlight-color:transparent;
+  padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:540px;margin:0 auto;display:grid;gap:12px}
+header{display:grid;gap:4px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}
+h1{font-family:var(--display);font-size:clamp(1.6rem,5vw,2.1rem);margin:0;line-height:1.1}
+.status{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.status b{color:var(--fg);font-weight:600}
+#timer{min-width:4.5ch}
+
+button{font:600 .95rem var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+button.ghost{background:transparent;border-color:transparent;padding:6px 8px;color:var(--muted)}
+button.ghost:hover{color:var(--fg)}
+button:disabled{opacity:.4;cursor:default}
+
+/* Board: 9×9 cells; thick lines between 3×3 boxes. Sizes scale with the board's own width. */
+.boardwrap{position:relative;container-type:inline-size}
+.board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);aspect-ratio:1;border:2px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--thick);gap:2px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.box{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);min-height:0;gap:1px;background:var(--thin);min-width:0}
+.cell{position:relative;background:var(--cell);display:grid;place-items:center;font-size:6.2cqi;line-height:1;color:var(--given);font-weight:600;cursor:pointer;
+  border:0;border-radius:0;padding:0;font-family:var(--body);min-width:0;min-height:0}
+.cell:focus-visible{outline:none}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel)}
+.cell.entry{color:var(--entry);font-weight:400}
+.cell.hinted{color:var(--hint);font-weight:400}
+.cell.bad{color:var(--bad);background:var(--badBg)}
+.cell.sel.bad{background:color-mix(in srgb,var(--badBg) 60%,var(--sel))}
+.notes{position:absolute;inset:6%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:2.4cqi;font-weight:600;color:var(--note)}
+.notes span{display:grid;place-items:center}
+.notes span.on{color:var(--fg);background:var(--same);border-radius:3px}
+.board.done .cell{animation:pop .5s ease both}
+@keyframes pop{40%{transform:scale(1.12)}100%{transform:none}}
+.cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;background:var(--panel);border-radius:6px;border:2px solid var(--thick);text-align:center;padding:16px}
+.cover p{margin:0;color:var(--muted)}
+.cover h2{font-family:var(--display);margin:0;font-size:1.5rem}
+
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tools button{display:grid;justify-items:center;gap:2px;padding:8px 4px;font-size:.8rem;color:var(--muted)}
+.tools button svg{width:22px;height:22px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.tools button[aria-pressed="true"] svg{stroke:var(--onAccent)}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+.pad button{padding:10px 0 6px;font-size:clamp(1.2rem,5.4vw,1.6rem);font-weight:600;display:grid;justify-items:center;gap:1px;color:var(--entry)}
+.pad button small{font-size:.65rem;color:var(--muted);font-weight:400}
+.pad button.full{opacity:.35}
+.notesmode .pad button{color:var(--note)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.foot .hintline{color:var(--muted);font-size:.8rem;margin:0}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:20px;width:min(420px,calc(100vw - 32px));box-shadow:0 18px 48px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(10,14,12,.45)}
+dialog h2{font-family:var(--display);margin:0 0 12px;font-size:1.4rem}
+dialog p{margin:0 0 12px;color:var(--muted)}
+.choices{display:grid;gap:8px}
+.choices button{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.choices button span{font-weight:400;color:var(--muted);font-size:.85rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+.setting{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.setting:first-of-type{border-top:0}
+.setting input{width:20px;height:20px;accent-color:var(--accent)}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 4px;font-variant-numeric:tabular-nums}
+.stats dt{color:var(--muted)}.stats dd{margin:0;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:.9rem;z-index:20}
+@media (prefers-reduced-motion:reduce){.board.done .cell{animation:none}}
+@media (pointer:coarse){.foot .hintline{display:none}}
+</style>
+<script src="engine.js"></script>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="top">
+      <a class="back" href="/">← Games</a>
+      <div>
+        <button class="ghost" id="settingsBtn" type="button">Settings</button>
+        <button id="newBtn" type="button">New game</button>
+      </div>
+    </div>
+    <h1>Sudoku</h1>
+    <div class="status" aria-live="polite">
+      <span id="levelLabel"><b>Medium</b></span>
+      <span>Time <b id="timer">0:00</b></span>
+      <span id="mistakesWrap">Mistakes <b id="mistakes">0</b></span>
+      <span>Hints <b id="hints">0</b></span>
+      <button class="ghost" id="pauseBtn" type="button" aria-label="Pause">Pause</button>
+    </div>
+  </header>
+
+  <div class="boardwrap">
+    <div class="board" id="board" aria-label="Sudoku board"></div>
+    <div class="cover" id="cover" hidden>
+      <h2 id="coverTitle">Paused</h2>
+      <p id="coverText">The clock is stopped.</p>
+      <button class="primary" id="coverBtn" type="button">Carry on</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button id="undoBtn" type="button" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+    <button id="eraseBtn" type="button" title="Erase (Backspace)"><svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="m8 10 7 7"/></svg>Erase</button>
+    <button id="notesBtn" type="button" aria-pressed="false" title="Pencil marks (N, or hold Shift)"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5z"/><path d="m13 6 5 5"/></svg>Notes</button>
+    <button id="hintBtn" type="button" title="Fill in one square"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
+  </div>
+  <div class="pad" id="pad"></div>
+
+  <div class="foot">
+    <p class="hintline">Tap a square, then a number. Keyboard: arrows, 1–9, Backspace, N for notes.</p>
+    <button class="ghost" id="shareBtn" type="button">Send this puzzle to a friend</button>
+  </div>
+</div>
+
+<dialog id="newDlg">
+  <h2>New game</h2>
+  <div class="choices" id="levelChoices"></div>
+  <div class="choices" style="margin-top:8px"><button type="button" id="dailyBtn">Today's puzzle <span id="dailyLabel"></span></button></div>
+  <div class="row"><button type="button" class="ghost" data-close>Cancel</button></div>
+</dialog>
+
+<dialog id="settingsDlg">
+  <h2>Settings</h2>
+  <label class="setting"><input type="checkbox" id="optMistakes" checked> Show mistakes straight away</label>
+  <label class="setting"><input type="checkbox" id="optAutoNotes" checked> Clear pencil marks when a number is placed</label>
+  <label class="setting"><input type="checkbox" id="optSame" checked> Highlight matching numbers</label>
+  <label class="setting"><input type="checkbox" id="optTimer" checked> Show the clock</label>
+  <div class="row"><button type="button" id="fillNotesBtn">Fill in all pencil marks</button><button type="button" class="primary" data-close>Done</button></div>
+</dialog>
+
+<dialog id="doneDlg">
+  <h2 id="doneTitle">Solved!</h2>
+  <p id="doneText"></p>
+  <dl class="stats" id="doneStats"></dl>
+  <div class="row"><button type="button" class="ghost" id="doneShare">Send to a friend</button><button type="button" class="primary" id="doneNew">New game</button></div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const E = window.SudokuEngine;
+const $ = id => document.getElementById(id);
+const TZ = 'Australia/Sydney';                 // the daily puzzle changes at midnight Sydney time
+const SAVE_KEY = 'sudoku.game.v1', BEST_KEY = 'sudoku.best.v1', OPT_KEY = 'sudoku.opts.v1';
+const DAILY_LEVEL = ['hard', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];   // Sun..Sat
+const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the stubborn' };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const opts = Object.assign({ mistakes: true, autoNotes: true, same: true, timer: true }, store.get(OPT_KEY, {}));
+
+let G = null;            // the current game (see newGame)
+let sel = -1;            // selected cell
+let notesMode = false;
+let undoStack = [];
+let tickHandle = 0, lastTick = 0, paused = false, busy = false;
+
+// ---------- Board elements
+const board = $('board'), pad = $('pad');
+const cells = [], boxes = [];
+for (let x = 0; x < 9; x++) { const bx = document.createElement('div'); bx.className = 'box'; board.appendChild(bx); boxes.push(bx); }
+for (let i = 0; i < 81; i++) cells.push(null);
+for (const bxCells of E.BOXES) for (const i of bxCells) {       // each 3×3 box is its own little grid
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'cell'; b.dataset.i = i;
+  b.addEventListener('click', () => select(i));
+  boxes[E.B[i]].appendChild(b); cells[i] = b;
+}
+for (let d = 1; d <= 9; d++) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.d = d; b.innerHTML = `${d}<small></small>`;
+  b.addEventListener('click', () => input(d, notesMode));
+  pad.appendChild(b);
+}
+
+// ---------- Game state
+function blankGame(p, level, extra) {
+  return Object.assign({
+    level, puzzle: p.puzzle.slice(), solution: p.solution.slice(), values: p.puzzle.slice(),
+    notes: new Array(81).fill(0), hinted: [], elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
+  }, extra || {});
+}
+async function newGame(level, seed, extra) {
+  if (busy) return; busy = true;
+  stopClock();
+  showCover('Making a puzzle…', LEVEL_NOTE[level] || '', null);
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+  const p = await E.generateAsync(level, seed);
+  G = blankGame(p, level, extra);
+  undoStack = []; sel = -1; busy = false;
+  hideCover(); save(); render(); startClock();
+  history.replaceState(null, '', location.pathname);
+}
+function loadShared(str, level) {
+  const puzzle = [...str].map(ch => (ch >= '1' && ch <= '9') ? +ch : 0);
+  if (puzzle.length !== 81 || E.countSolutions(puzzle, 2) !== 1) return false;
+  const solution = E.solve(puzzle);
+  if (!E.LEVELS[level]) { const r = E.rate(puzzle); level = ['easy', 'medium', 'hard', 'expert'][r - 1]; }
+  G = blankGame({ puzzle, solution }, level, { shared: true });
+  undoStack = []; sel = -1;
+  save(); render(); startClock();
+  return true;
+}
+function sydneyDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);   // 2026-12-02
+}
+function dailyLevel(date) { const [y, m, d] = date.split('-').map(Number); return DAILY_LEVEL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
+function startDaily() { const date = sydneyDate(); newGame(dailyLevel(date), 'daily-' + date, { daily: date }); }
+
+function save() { if (G) store.set(SAVE_KEY, G); }
+
+// ---------- Moves
+function snapshot() { return { values: G.values.slice(), notes: G.notes.slice(), hinted: G.hinted.slice() }; }
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 300) undoStack.shift(); }
+function undo() {
+  if (!G || G.done || paused || !undoStack.length) return;
+  const s = undoStack.pop(); G.values = s.values; G.notes = s.notes; G.hinted = s.hinted;
+  save(); render();
+}
+function select(i) { if (paused || busy) return; sel = i; render(); cells[i].focus({ preventScroll: true }); }
+
+function input(d, asNote) {
+  if (!G || G.done || paused || busy || sel < 0 || G.puzzle[sel]) return;
+  const i = sel;
+  if (asNote) {
+    if (G.values[i]) return;
+    pushUndo(); G.notes[i] ^= 1 << (d - 1);
+  } else {
+    pushUndo();
+    if (G.values[i] === d) { G.values[i] = 0; }              // same number again clears it
+    else {
+      G.values[i] = d; G.notes[i] = 0;
+      if (d !== G.solution[i] && opts.mistakes) G.mistakes++;
+      if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
+    }
+  }
+  save(); render(); checkDone();
+}
+function erase() {
+  if (!G || G.done || paused || sel < 0 || G.puzzle[sel]) return;
+  if (!G.values[sel] && !G.notes[sel]) return;
+  pushUndo(); G.values[sel] = 0; G.notes[sel] = 0; G.hinted = G.hinted.filter(x => x !== sel);
+  save(); render();
+}
+function hint() {
+  if (!G || G.done || paused || busy) return;
+  const wrong = i => !G.puzzle[i] && G.values[i] !== G.solution[i];
+  let i = sel >= 0 && wrong(sel) ? sel : -1;
+  if (i < 0) {
+    // Prefer an empty square with the fewest possibilities: the most useful nudge.
+    let best = 99;
+    for (let k = 0; k < 81; k++) {
+      if (!wrong(k)) continue;
+      const seen = new Set(E.PEERS[k].map(p => G.values[p]).filter(Boolean));
+      const n = 9 - seen.size + (G.values[k] ? -10 : 0);   // wrong entries first
+      if (n < best) { best = n; i = k; }
+    }
+  }
+  if (i < 0) return;
+  pushUndo();
+  const d = G.solution[i];
+  G.values[i] = d; G.notes[i] = 0; G.hinted.push(i); G.hints++;
+  if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
+  sel = i; save(); render(); checkDone();
+}
+function fillNotes() {
+  if (!G || G.done) return;
+  pushUndo();
+  for (let i = 0; i < 81; i++) {
+    if (G.values[i]) continue;
+    let m = 0x1ff; for (const p of E.PEERS[i]) if (G.values[p]) m &= ~(1 << (G.values[p] - 1));
+    G.notes[i] = m;
+  }
+  save(); render();
+}
+function checkDone() {
+  if (G.values.some(v => !v)) return;
+  if (G.values.every((v, i) => v === G.solution[i])) {
+    G.done = true; stopClock(); save(); render();
+    board.classList.add('done');
+    setTimeout(showDone, 650);
+  } else toast("Every square is filled, but something isn't right yet.");
+}
+
+// ---------- Drawing
+function render() {
+  if (!G) return;
+  const sv = sel >= 0 ? G.values[sel] : 0;
+  const counts = new Array(10).fill(0);
+  for (let i = 0; i < 81; i++) if (G.values[i] && (!opts.mistakes || G.values[i] === G.solution[i])) counts[G.values[i]]++;
+  for (let i = 0; i < 81; i++) {
+    const el = cells[i], v = G.values[i];
+    const given = !!G.puzzle[i];
+    const bad = opts.mistakes && v && v !== G.solution[i];
+    el.className = 'cell'
+      + (given ? '' : G.hinted.includes(i) ? ' hinted' : ' entry')
+      + (i === sel ? ' sel' : '')
+      + (sel >= 0 && i !== sel && E.PEERS[sel].includes(i) ? ' peer' : '')
+      + (opts.same && sv && v === sv && i !== sel ? ' same' : '')
+      + (bad ? ' bad' : '');
+    if (v) { if (el.textContent !== String(v) || el.firstChild?.nodeType !== 3) el.textContent = v; }
+    else if (G.notes[i]) {
+      let h = '<span class="notes">';
+      for (let d = 1; d <= 9; d++) { const on = G.notes[i] & (1 << (d - 1)); h += `<span class="${on && opts.same && d === sv ? 'on' : ''}">${on ? d : ''}</span>`; }
+      el.innerHTML = h + '</span>';
+    } else el.textContent = '';
+    const r = E.R[i] + 1, c = E.C[i] + 1;
+    el.setAttribute('aria-label', `Row ${r}, column ${c}: ${v ? v + (given ? ', given' : '') : 'empty'}${bad ? ', wrong' : ''}`);
+  }
+  for (const b of pad.children) {
+    const d = +b.dataset.d, left = 9 - counts[d];
+    b.querySelector('small').textContent = left > 0 ? left : '';
+    b.classList.toggle('full', left <= 0);
+  }
+  $('levelLabel').innerHTML = `<b>${E.LEVELS[G.level]?.name || ''}</b>${G.daily ? ' · today’s puzzle' : G.shared ? ' · shared puzzle' : ''}`;
+  $('mistakes').textContent = G.mistakes;
+  $('mistakesWrap').hidden = !opts.mistakes;
+  $('hints').textContent = G.hints;
+  $('timer').parentElement.hidden = !opts.timer;
+  $('undoBtn').disabled = !undoStack.length || G.done;
+  $('hintBtn').disabled = G.done;
+  $('pauseBtn').hidden = G.done;
+  $('notesBtn').setAttribute('aria-pressed', notesMode);
+  document.body.classList.toggle('notesmode', notesMode);
+  if (!G.done) board.classList.remove('done');
+  updateTimer();
+}
+function fmt(s) {
+  s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+function updateTimer() { if (G) $('timer').textContent = fmt(G.elapsed); }
+
+// ---------- Clock (stops when paused, finished, or the tab is hidden)
+function startClock() {
+  stopClock(); if (!G || G.done) return;
+  lastTick = performance.now();
+  tickHandle = setInterval(() => {
+    const now = performance.now(); G.elapsed += (now - lastTick) / 1000; lastTick = now;
+    updateTimer(); if ((G.elapsed | 0) % 5 === 0) save();
+  }, 500);
+}
+function stopClock() {
+  if (tickHandle) { clearInterval(tickHandle); tickHandle = 0; if (G) { G.elapsed += (performance.now() - lastTick) / 1000; save(); } }
+}
+function pause() { if (!G || G.done || busy) return; paused = true; stopClock(); showCover('Paused', 'The clock is stopped.', 'Carry on'); }
+function resume() { if (!paused) return; paused = false; hideCover(); startClock(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (G && !G.done && !paused && !busy) pause(); }
+});
+
+function showCover(title, text, btn) {
+  $('coverTitle').textContent = title; $('coverText').textContent = text;
+  $('coverBtn').hidden = !btn; if (btn) $('coverBtn').textContent = btn;
+  $('cover').hidden = false;
+}
+function hideCover() { $('cover').hidden = true; }
+
+// ---------- Finishing
+function showDone() {
+  const best = store.get(BEST_KEY, {});
+  const clean = G.hints === 0;
+  const prev = best[G.level];
+  const isBest = clean && (!prev || G.elapsed < prev);
+  if (isBest) { best[G.level] = Math.floor(G.elapsed); store.set(BEST_KEY, best); }
+  const name = E.LEVELS[G.level].name;
+  $('doneTitle').textContent = isBest && prev ? 'New best time!' : 'Solved!';
+  $('doneText').textContent = G.daily ? `That's today's ${name.toLowerCase()} puzzle done. A new one arrives at midnight Sydney time.` : `A ${name.toLowerCase()} puzzle, finished.`;
+  const rows = [['Time', fmt(G.elapsed)], ['Mistakes', opts.mistakes ? G.mistakes : '—'], ['Hints', G.hints],
+    [`Best ${name.toLowerCase()}`, best[G.level] ? fmt(best[G.level]) : '—']];
+  if (!clean) rows.push(['', 'Best times count games without hints.']);
+  $('doneStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('doneDlg').showModal();
+}
+
+// ---------- Sharing
+function shareUrl() {
+  const p = G.puzzle.map(v => v || 0).join('');
+  return `${location.origin}${location.pathname}?p=${p}&d=${G.level}`;
+}
+async function share() {
+  if (!G) return;
+  const url = shareUrl();
+  const text = `Can you solve this ${E.LEVELS[G.level].name.toLowerCase()} sudoku?`;
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'Sudoku', text, url }); return; }
+    await navigator.clipboard.writeText(url); toast('Link copied. Send it to a friend.');
+  } catch (e) { if (e?.name !== 'AbortError') prompt('Copy this link:', url); }
+}
+let toastTimer = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
+
+// ---------- Controls
+$('undoBtn').onclick = undo;
+$('eraseBtn').onclick = erase;
+$('hintBtn').onclick = hint;
+$('notesBtn').onclick = () => { notesMode = !notesMode; render(); };
+$('pauseBtn').onclick = pause;
+$('coverBtn').onclick = resume;
+$('shareBtn').onclick = share;
+$('doneShare').onclick = share;
+$('doneNew').onclick = () => { $('doneDlg').close(); openNew(); };
+$('newBtn').onclick = openNew;
+$('settingsBtn').onclick = () => $('settingsDlg').showModal();
+$('fillNotesBtn').onclick = () => { fillNotes(); $('settingsDlg').close(); };
+for (const dlg of document.querySelectorAll('dialog')) {
+  dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+}
+for (const [id, key] of [['optMistakes', 'mistakes'], ['optAutoNotes', 'autoNotes'], ['optSame', 'same'], ['optTimer', 'timer']]) {
+  const box = $(id); box.checked = opts[key];
+  box.onchange = () => { opts[key] = box.checked; store.set(OPT_KEY, opts); render(); };
+}
+function openNew() {
+  const wrap = $('levelChoices'); wrap.innerHTML = '';
+  for (const [key, L] of Object.entries(E.LEVELS)) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `${L.name} <span>${LEVEL_NOTE[key]}</span>`;
+    b.onclick = () => { $('newDlg').close(); paused = false; newGame(key); };
+    wrap.appendChild(b);
+  }
+  const date = sydneyDate();
+  $('dailyLabel').textContent = E.LEVELS[dailyLevel(date)].name + ', same for everyone';
+  $('dailyBtn').onclick = () => { $('newDlg').close(); paused = false; startDaily(); };
+  $('newDlg').showModal();
+}
+
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || !G) return;
+  if (paused) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); resume(); } return; }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (mod) return;
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+  if (m) { e.preventDefault(); input(+m[1], notesMode !== e.shiftKey); return; }
+  if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { e.preventDefault(); erase(); return; }
+  if (e.key === 'n' || e.key === 'N') { notesMode = !notesMode; render(); return; }
+  if (e.key === 'h' || e.key === 'H') { hint(); return; }
+  if (e.key === 'p' || e.key === 'P') { pause(); return; }
+  const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (mv) {
+    e.preventDefault();
+    if (sel < 0) { select(0); return; }
+    let r = E.R[sel], c = E.C[sel];
+    if (mv === -9) r = (r + 8) % 9; else if (mv === 9) r = (r + 1) % 9; else if (mv === -1) c = (c + 8) % 9; else c = (c + 1) % 9;
+    select(r * 9 + c);
+  }
+});
+
+// ---------- Start: a shared link, else the saved game, else today's puzzle
+(function start() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('p') && loadShared(q.get('p'), q.get('d'))) { history.replaceState(null, '', location.pathname); return; }
+  if (q.has('daily')) { startDaily(); return; }
+  const saved = store.get(SAVE_KEY, null);
+  if (saved && Array.isArray(saved.puzzle) && saved.puzzle.length === 81 && (!saved.done || saved.daily === sydneyDate())) {
+    G = Object.assign(blankGame(saved, saved.level), saved);
+    render(); startClock(); return;               // a finished daily stays on screen until tomorrow's
+  }
+  startDaily();
+})();
+</script>
+</body>
+</html>
