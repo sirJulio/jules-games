@@ -12,17 +12,17 @@
 :root{
   --bg:#eef0ec; --fg:#1d2420; --muted:#5d6a62; --panel:#ffffff; --line:#d5dbd6; --accent:#2f5d4a; --onAccent:#fff;
   --cell:#fffdf7; --thick:#1d2420; --thin:#c3cbc5; --given:#1d2420; --entry:#2a6fb0; --note:#5d6a62;
-  --peer:#e7ede8; --same:#cfe3d7; --sel:#a9d3bd; --bad:#b3261e; --badBg:#f7dedb; --hint:#8a5a12;
+  --peer:#e7ede8; --same:#cfe3d7; --sel:#a9d3bd; --bad:#b3261e; --badBg:#f7dedb; --hint:#8a5a12; --flash:#f5cf5a;
   --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
   --cell:#1a201d; --thick:#c9d3cc; --thin:#36413b; --given:#e7ece8; --entry:#7fb8ec; --note:#9aa79f;
-  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; color-scheme:dark}}
+  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; --flash:#c9952a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
   --cell:#1a201d; --thick:#c9d3cc; --thin:#36413b; --given:#e7ece8; --entry:#7fb8ec; --note:#9aa79f;
-  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; color-scheme:dark}
+  --peer:#232b27; --same:#2b4338; --sel:#3d6553; --bad:#ff8a80; --badBg:#4a2422; --hint:#e0b04a; --flash:#c9952a; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -271,6 +271,7 @@ function input(d, asNote) {
     }
   }
   save(); render(); checkDone();
+  if (!asNote && G.values[i] === G.solution[i]) celebrate(i);
 }
 function erase() {
   if (!G || G.done || paused || sel < 0 || G.puzzle[sel]) return;
@@ -297,7 +298,7 @@ function hint() {
   const d = G.solution[i];
   G.values[i] = d; G.notes[i] = 0; G.hinted.push(i); G.hints++;
   if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
-  sel = i; save(); render(); checkDone();
+  sel = i; save(); render(); checkDone(); celebrate(i);
 }
 // Auto notes: every empty square gets the numbers not already in its row, column or box.
 // Replaces any pencil marks you had; Undo brings them back.
@@ -320,6 +321,30 @@ function checkDone() {
     board.classList.add('done');
     setTimeout(showDone, 650);
   } else toast("Every square is filled, but something isn't right yet.");
+}
+
+// ---------- Little celebration when a row, column or box is completed correctly:
+// a golden ripple spreads out from the square you just filled.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function celebrate(i) {
+  if (G.done || calm.matches) return;           // the whole-board animation takes over at the end
+  const units = [E.ROWS[E.R[i]], E.COLS[E.C[i]], E.BOXES[E.B[i]]].filter(u => u.every(k => G.values[k] === G.solution[k]));
+  if (!units.length) return;
+  const flash = getComputedStyle(document.documentElement).getPropertyValue('--flash').trim() || '#f5cf5a';
+  const delay = new Map();
+  for (const u of units) for (const k of u) {
+    const dist = Math.max(Math.abs(E.R[k] - E.R[i]), Math.abs(E.C[k] - E.C[i]));
+    delay.set(k, Math.min(delay.get(k) ?? 99, dist));
+  }
+  for (const [k, dist] of delay) {
+    cells[k].animate([
+      { transform: 'scale(1)', boxShadow: `inset 0 0 0 0 ${flash}`, zIndex: 1 },
+      { transform: 'scale(1.18) rotate(-4deg)', boxShadow: `inset 0 0 0 40px ${flash}`, offset: .35, zIndex: 1 },
+      { transform: 'scale(.96) rotate(2deg)', offset: .7, zIndex: 1 },
+      { transform: 'scale(1)', boxShadow: `inset 0 0 0 0 ${flash}`, zIndex: 1 },
+    ], { duration: 520, delay: dist * 55, easing: 'ease-out' });
+  }
+  if (units.length > 1) toast(units.length === 3 ? 'Row, column and box!' : 'Double!');
 }
 
 // ---------- Drawing
