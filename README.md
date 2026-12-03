@@ -60,6 +60,15 @@ The latest 200 games per room are kept.
 
 The current board of a room can be read (not changed) at `https://games.jdunne.au/api/room/<code>/state`.
 
+## Sudoku scoreboards
+
+Finished Sudoku games can go on shared scoreboards: one per level, plus one for each day's puzzle. They live in the D1 database (binding `DB`, table `sudoku_scores`, created automatically on first use). See `src/sudoku.js`.
+
+```
+https://games.jdunne.au/api/sudoku/scores?board=hard
+https://games.jdunne.au/api/sudoku/scores?board=daily:2026-12-04
+```
+
 ## Run locally
 
 ```
