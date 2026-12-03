@@ -100,6 +100,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 @media (pointer:coarse){.foot .hintline{display:none}}
 </style>
 <script src="engine.js"></script>
+<script src="party.js"></script>
 </head>
 <body>
 <div class="wrap" id="app">
@@ -329,7 +330,7 @@ function checkDone() {
   if (G.values.every((v, i) => v === G.solution[i])) {
     G.done = true; stopClock(); save(); render();
     board.classList.add('done');
-    setTimeout(showDone, 650);
+    setTimeout(() => Party.start('You get an appreciation explosion', showDone), 600);
   } else toast("Every square is filled, but something isn't right yet.");
 }
 
