@@ -75,7 +75,7 @@
   function randomFull(rand) { const out = new Array(81).fill(0); search(new Array(81).fill(0), 1, out, rand); return out; }
 
   // ---- Difficulty rating: solve the way a person would, and note the hardest technique needed.
-  // 1 = singles only, 2 = + pointing / box-line / naked pairs, 3 = + hidden pairs / naked triples / X-wing, 4 = needs more.
+  // Levels are listed just above the main loop at the end of this function.
   function rate(puzzle) {
     const val = Int8Array.from(puzzle);
     const cand = new Uint16Array(81);
@@ -117,7 +117,7 @@
       let any = false;
       for (const u of UNITS) {
         const open = u.filter(i => !val[i] && pop(cand[i]) >= 2 && pop(cand[i]) <= k);
-        const combos = k === 2 ? pairs(open) : triples(open);
+        const combos = combos_(open, k);
         for (const set of combos) {
           let m = 0; for (const i of set) m |= cand[i];
           if (pop(m) !== k) continue;
@@ -154,15 +154,71 @@
       return any;
     }
 
+    function hiddenTriples() {
+      let any = false;
+      for (const u of UNITS) {
+        const where = [];
+        for (let d = 1; d <= 9; d++) where[d] = u.filter(i => !val[i] && (cand[i] & bit(d)));
+        const ds = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => where[d].length >= 2 && where[d].length <= 3);
+        for (const tri of combos_(ds, 3)) {
+          const cells = new Set(tri.flatMap(d => where[d]));
+          if (cells.size !== 3) continue;
+          const keep = bit(tri[0]) | bit(tri[1]) | bit(tri[2]);
+          for (const i of cells) if (cand[i] & ~keep) { cand[i] &= keep; any = true; }
+        }
+      }
+      return any;
+    }
+    function swordfish() {
+      let any = false;
+      for (const [lines, cross] of [[ROWS, C], [COLS, R]]) for (let d = 1; d <= 9; d++) {
+        const b = bit(d);
+        const pos = lines.map(l => l.filter(i => !val[i] && (cand[i] & b)));
+        const ok = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(k => pos[k].length >= 2 && pos[k].length <= 3);
+        for (const trio of combos_(ok, 3)) {
+          const xs = new Set(trio.flatMap(k => pos[k].map(i => cross[i])));
+          if (xs.size !== 3) continue;
+          const inFish = new Set(trio.flatMap(k => pos[k]));
+          for (let i = 0; i < 81; i++) if (xs.has(cross[i]) && !inFish.has(i)) any = elim(i, b) || any;
+        }
+      }
+      return any;
+    }
+    function xyWing() {
+      const two = [];
+      for (let i = 0; i < 81; i++) if (!val[i] && pop(cand[i]) === 2) two.push(i);
+      const sees = (a, b) => a !== b && (R[a] === R[b] || C[a] === C[b] || B[a] === B[b]);
+      for (const p of two) for (const a of two) {
+        if (!sees(p, a) || cand[a] === cand[p] || pop(cand[a] & cand[p]) !== 1) continue;
+        for (const c of two) {
+          if (c === a || !sees(p, c) || cand[c] === cand[p] || cand[c] === cand[a] || pop(cand[c] & cand[p]) !== 1) continue;
+          const z = cand[a] & cand[c] & ~cand[p];
+          if (pop(z) !== 1 || ((cand[a] & cand[p]) | (cand[c] & cand[p])) !== cand[p]) continue;
+          let any = false;
+          for (let i = 0; i < 81; i++) if (i !== p && sees(i, a) && sees(i, c)) any = elim(i, z) || any;
+          if (any) return true;
+        }
+      }
+      return false;
+    }
+
+    // 1 singles, 2 pointing / naked pairs, 3 hidden pairs / naked triples / X-wing,
+    // 4 hidden triples / naked quads / swordfish / XY-wing, 5 needs more than all of these (chains or trial and error)
     let level = 1;
     for (;;) {
       if (val.every(v => v)) return level;
       if (singles()) continue;
-      for (let i = 0; i < 81; i++) if (!val[i] && !cand[i]) return 4;   // stuck; treat as hardest
+      for (let i = 0; i < 81; i++) if (!val[i] && !cand[i]) return 5;   // stuck; treat as hardest
       if (pointing() || nakedSubsets(2)) { level = Math.max(level, 2); continue; }
       if (hiddenPairs() || nakedSubsets(3) || xwing()) { level = Math.max(level, 3); continue; }
-      return 4;
+      if (hiddenTriples() || nakedSubsets(4) || swordfish() || xyWing()) { level = Math.max(level, 4); continue; }
+      return 5;
     }
+  }
+  function combos_(a, k, start = 0, pre = [], out = []) {
+    if (pre.length === k) { out.push(pre); return out; }
+    for (let i = start; i < a.length; i++) combos_(a, k, i + 1, pre.concat(a[i]), out);
+    return out;
   }
   function pairs(a) { const out = []; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) out.push([a[i], a[j]]); return out; }
   function triples(a) { const out = []; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) for (let k = j + 1; k < a.length; k++) out.push([a[i], a[j], a[k]]); return out; }
@@ -173,7 +229,8 @@
     easy:   { name: 'Easy',   minClues: 38, want: [1],    tries: 20 },
     medium: { name: 'Medium', minClues: 30, want: [2, 1], tries: 40 },
     hard:   { name: 'Hard',   minClues: 0,  want: [3, 2], tries: 250 },
-    expert: { name: 'Expert', minClues: 0,  want: [4, 3], tries: 200 },
+    expert: { name: 'Expert', minClues: 0,  want: [4, 5, 3], tries: 200 },
+    ecapeca: { name: 'Ecapeca', minClues: 0, want: [5], tries: 400, maxClues: 25 },
   };
 
   // Make one candidate puzzle: a random full grid, then remove numbers in symmetric pairs while the answer stays unique.
@@ -200,9 +257,8 @@
     for (let t = 0; t < L.tries; t++) {
       const c = carve(rand, L.minClues);
       c.rating = rate(c.puzzle);
-      const idx = L.want.indexOf(c.rating);
-      if (idx === 0) return finish(c, levelKey);
-      const score = idx < 0 ? 0 : L.want.length - idx;
+      const score = fit(L, c);
+      if (score === L.want.length * 2) return finish(c, levelKey);
       if (score > bestScore) { best = c; bestScore = score; }
     }
     return finish(best, levelKey);
@@ -215,13 +271,18 @@
     for (let t = 0; t < L.tries; t++) {
       const c = carve(rand, L.minClues);
       c.rating = rate(c.puzzle);
-      const idx = L.want.indexOf(c.rating);
-      if (idx === 0) return finish(c, levelKey);
-      const score = idx < 0 ? 0 : L.want.length - idx;
+      const score = fit(L, c);
+      if (score === L.want.length * 2) return finish(c, levelKey);
       if (score > bestScore) { best = c; bestScore = score; }
       await new Promise(r => setTimeout(r, 0));
     }
     return finish(best, levelKey);
+  }
+  // How well a candidate suits a level: higher is better; want[0] within the clue limit scores highest.
+  function fit(L, c) {
+    const idx = L.want.indexOf(c.rating);
+    if (idx < 0) return 0;
+    return (L.want.length - idx) * 2 - (L.maxClues && c.clues > L.maxClues ? 1 : 0);
   }
   function finish(c, levelKey) { return { puzzle: c.puzzle, solution: c.solution, clues: c.clues, rating: c.rating, level: levelKey }; }
 

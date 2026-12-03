@@ -218,7 +218,7 @@ const $ = id => document.getElementById(id);
 const TZ = 'Australia/Sydney';                 // the daily puzzle changes at midnight Sydney time
 const SAVE_KEY = 'sudoku.game.v1', BEST_KEY = 'sudoku.best.v1', SCORE_KEY = 'sudoku.topScore.v1', OPT_KEY = 'sudoku.opts.v1';
 const DAILY_LEVEL = ['hard', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];   // Sun..Sat
-const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the Ecapecas' };
+const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the stubborn', ecapeca: 'For the Divine' };
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -272,7 +272,7 @@ function loadShared(str, level) {
   const puzzle = [...str].map(ch => (ch >= '1' && ch <= '9') ? +ch : 0);
   if (puzzle.length !== 81 || E.countSolutions(puzzle, 2) !== 1) return false;
   const solution = E.solve(puzzle);
-  if (!E.LEVELS[level]) { const r = E.rate(puzzle); level = ['easy', 'medium', 'hard', 'expert'][r - 1]; }
+  if (!E.LEVELS[level]) { const r = E.rate(puzzle); level = ['easy', 'medium', 'hard', 'expert', 'ecapeca'][r - 1]; }
   G = blankGame({ puzzle, solution }, level, { shared: true });
   undoStack = []; sel = -1;
   save(); render(); startClock();
@@ -442,6 +442,7 @@ const SCORE = {
   medium: { base: 20, par: 12 * 60 },
   hard:   { base: 35, par: 20 * 60 },
   expert: { base: 50, par: 30 * 60 },
+  ecapeca: { base: 75, par: 45 * 60 },
 };
 function scorePlacement(i, quick) {
   if (G.scored.includes(i)) return;
@@ -566,7 +567,7 @@ function hideCover() { $('cover').hidden = true; }
 
 // ---------- Finishing
 function showDone() {
-  const name = E.LEVELS[G.level].name, lname = name.toLowerCase();
+  const name = E.LEVELS[G.level].name, lname = G.level === 'ecapeca' ? name : name.toLowerCase();
   const best = store.get(BEST_KEY, {});
   const clean = G.hints === 0;
   const prev = best[G.level];
@@ -576,7 +577,7 @@ function showDone() {
   const topScore = !prevScore || G.score > prevScore;
   if (topScore) { bs[G.level] = G.score; store.set(SCORE_KEY, bs); }
   $('doneTitle').textContent = topScore && prevScore ? 'New top score!' : isBest && prev ? 'New best time!' : 'Solved!';
-  $('doneText').textContent = G.daily ? `That's today's ${lname} puzzle done. A new one arrives at midnight Sydney time.` : `A ${lname} puzzle, finished.`;
+  $('doneText').textContent = G.daily ? `That's today's ${lname} puzzle done. A new one arrives at midnight Sydney time.` : `${/^[aeiou]/i.test(lname) ? 'An' : 'A'} ${lname} puzzle, finished.`;
   const n = x => x.toLocaleString('en-AU');
   const rows = [['Score', `${n(G.score)}${topScore && prevScore ? ' 🏆' : ''}`], ['', `including ${n(G.finishBonus || 0)} for finishing`],
     [`Top score, ${lname}`, n(bs[G.level])], ['Time', fmt(G.elapsed)], ['Mistakes', opts.mistakes ? G.mistakes : '—'], ['Hints', G.hints],
