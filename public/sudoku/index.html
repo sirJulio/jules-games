@@ -69,8 +69,8 @@ button:disabled{opacity:.4;cursor:default}
 .cover p{margin:0;color:var(--muted)}
 .cover h2{font-family:var(--display);margin:0;font-size:1.5rem}
 
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tools button{display:grid;justify-items:center;gap:2px;padding:8px 4px;font-size:.8rem;color:var(--muted)}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tools button{display:grid;justify-items:center;gap:2px;padding:8px 4px;font-size:.75rem;line-height:1.15;text-align:center;color:var(--muted)}
 .tools button svg{width:22px;height:22px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
 .tools button[aria-pressed="true"] svg{stroke:var(--onAccent)}
@@ -95,7 +95,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 .setting input{width:20px;height:20px;accent-color:var(--accent)}
 .stats{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 4px;font-variant-numeric:tabular-nums}
 .stats dt{color:var(--muted)}.stats dd{margin:0;font-weight:600}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:.9rem;z-index:20}
+.toast{width:max-content;max-width:calc(100vw - 32px);text-align:center;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:.9rem;z-index:20}
 @media (prefers-reduced-motion:reduce){.board.done .cell{animation:none}}
 @media (pointer:coarse){.foot .hintline{display:none}}
 </style>
@@ -134,12 +134,13 @@ dialog p{margin:0 0 12px;color:var(--muted)}
     <button id="undoBtn" type="button" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
     <button id="eraseBtn" type="button" title="Erase (Backspace)"><svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="m8 10 7 7"/></svg>Erase</button>
     <button id="notesBtn" type="button" aria-pressed="false" title="Pencil marks (N, or hold Shift)"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5z"/><path d="m13 6 5 5"/></svg>Notes</button>
+    <button id="autoNotesBtn" type="button" title="Fill every empty square with the numbers it could still be (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01"/><path d="m15 15 2 2 4-4"/></svg>Auto notes</button>
     <button id="hintBtn" type="button" title="Fill in one square"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
   </div>
   <div class="pad" id="pad"></div>
 
   <div class="foot">
-    <p class="hintline">Tap a square, then a number. Keyboard: arrows, 1–9, Backspace, N for notes.</p>
+    <p class="hintline">Tap a square, then a number. Keyboard: arrows, 1–9, Backspace, N for notes, A for auto notes.</p>
     <button class="ghost" id="shareBtn" type="button">Send this puzzle to a friend</button>
   </div>
 </div>
@@ -157,7 +158,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
   <label class="setting"><input type="checkbox" id="optAutoNotes" checked> Clear pencil marks when a number is placed</label>
   <label class="setting"><input type="checkbox" id="optSame" checked> Highlight matching numbers</label>
   <label class="setting"><input type="checkbox" id="optTimer" checked> Show the clock</label>
-  <div class="row"><button type="button" id="fillNotesBtn">Fill in all pencil marks</button><button type="button" class="primary" data-close>Done</button></div>
+  <div class="row"><button type="button" class="primary" data-close>Done</button></div>
 </dialog>
 
 <dialog id="doneDlg">
@@ -298,15 +299,19 @@ function hint() {
   if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
   sel = i; save(); render(); checkDone();
 }
+// Auto notes: every empty square gets the numbers not already in its row, column or box.
+// Replaces any pencil marks you had; Undo brings them back.
 function fillNotes() {
-  if (!G || G.done) return;
-  pushUndo();
+  if (!G || G.done || paused || busy) return;
+  const next = G.notes.slice();
   for (let i = 0; i < 81; i++) {
-    if (G.values[i]) continue;
+    if (G.values[i]) { next[i] = 0; continue; }
     let m = 0x1ff; for (const p of E.PEERS[i]) if (G.values[p]) m &= ~(1 << (G.values[p] - 1));
-    G.notes[i] = m;
+    next[i] = m;
   }
-  save(); render();
+  if (next.every((m, i) => m === G.notes[i])) { toast('Pencil marks are already up to date.'); return; }
+  pushUndo(); G.notes = next;
+  save(); render(); toast('Pencil marks filled in. Undo takes them back.');
 }
 function checkDone() {
   if (G.values.some(v => !v)) return;
@@ -354,6 +359,7 @@ function render() {
   $('timer').parentElement.hidden = !opts.timer;
   $('undoBtn').disabled = !undoStack.length || G.done;
   $('hintBtn').disabled = G.done;
+  $('autoNotesBtn').disabled = G.done;
   $('pauseBtn').hidden = G.done;
   $('notesBtn').setAttribute('aria-pressed', notesMode);
   document.body.classList.toggle('notesmode', notesMode);
@@ -437,7 +443,7 @@ $('doneShare').onclick = share;
 $('doneNew').onclick = () => { $('doneDlg').close(); openNew(); };
 $('newBtn').onclick = openNew;
 $('settingsBtn').onclick = () => $('settingsDlg').showModal();
-$('fillNotesBtn').onclick = () => { fillNotes(); $('settingsDlg').close(); };
+$('autoNotesBtn').onclick = fillNotes;
 for (const dlg of document.querySelectorAll('dialog')) {
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
 }
@@ -470,6 +476,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { e.preventDefault(); erase(); return; }
   if (e.key === 'n' || e.key === 'N') { notesMode = !notesMode; render(); return; }
   if (e.key === 'h' || e.key === 'H') { hint(); return; }
+  if (e.key === 'a' || e.key === 'A') { fillNotes(); return; }
   if (e.key === 'p' || e.key === 'P') { pause(); return; }
   const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (mv) {
