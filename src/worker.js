@@ -3,6 +3,9 @@
 // /api/room/<code>/history → JSON list of finished games in that room
 // /api/room/<code>/state   → the current board, read-only (for checking a room from outside)
 // /api/room/<code>/game/<id>.mat → one finished game's log in .mat format (GNU Backgammon / eXtreme Gammon)
+// /api/sudoku/...       → Sudoku scoreboards (see src/sudoku.js)
+
+import { sudokuRoute } from "./sudoku.js";
 
 const CODE = /^[a-z0-9-]{3,40}$/;
 
@@ -15,6 +18,10 @@ export default {
       if (!CODE.test(code)) return new Response("Bad room code", { status: 400 });
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch(req);
+    }
+    if (url.pathname.startsWith("/api/sudoku/")) {
+      const r = await sudokuRoute(req, env, url);
+      if (r) return r;
     }
     return env.ASSETS.fetch(req);
   },
