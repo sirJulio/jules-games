@@ -6,6 +6,9 @@
 // /api/player/<id>/games → JSON list of that player's finished games, across all rooms (newest first)
 // /api/kk/...           → Kris Kringle events (see src/kk.js)
 // /api/room/<code>/game/<id>.mat → one finished game's log in .mat format (GNU Backgammon / eXtreme Gammon)
+// /api/sudoku/...       → Sudoku scoreboards (see src/sudoku.js)
+
+import { sudokuRoute } from "./sudoku.js";
 
 import { kkRoute, KKEvent } from "./kk.js";
 export { KKEvent };
@@ -33,6 +36,10 @@ export default {
     }
     if (url.pathname === "/api/player" && req.method === "POST") {
       return claim(req, env.DB);
+    }
+    if (url.pathname.startsWith("/api/sudoku/")) {
+      const r = await sudokuRoute(req, env, url);
+      if (r) return r;
     }
     return env.ASSETS.fetch(req);
   },
