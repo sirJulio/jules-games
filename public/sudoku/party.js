@@ -1,6 +1,6 @@
 // Party: the celebration when a puzzle is solved. Fireworks, confetti, balloons and party hats drawn on a
 // full-screen canvas, with a ribbon banner scrolling across. Tap or press a key to skip.
-// Party.start(text, onDone) — onDone runs once the party is over (or skipped).
+// Party.start(text, onDone, colours) — onDone runs once the party is over (or skipped); colours is an optional list of hex colours.
 (function () {
   'use strict';
   const COLOURS = ['#f5cf5a', '#e8505b', '#4fb0e8', '#6fcf97', '#b57bee', '#ff9f43', '#ff6fb5'];
@@ -27,7 +27,8 @@
 @keyframes roll{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.party .ribbon{animation:none;transform:rotate(-4deg)}.party .track{animation:none;justify-content:center;width:100%}}`;
 
-  function start(text, onDone) {
+  function start(text, onDone, colours) {
+    const COLS = Array.isArray(colours) && colours.length ? colours : COLOURS;
     if (!document.getElementById('party-css')) {
       const st = document.createElement('style'); st.id = 'party-css'; st.textContent = css; document.head.appendChild(st);
     }
@@ -50,18 +51,18 @@
       for (let i = 0; i < n; i++) {
         const a = dir + rnd(-.45, .45), s = rnd(9, 17) * scale;
         parts.push({ kind: 'confetti', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, w: rnd(6, 11), h: rnd(3, 6),
-          rot: rnd(0, 6.28), vr: rnd(-.3, .3), flip: rnd(0, 6.28), c: pick(COLOURS), life: rnd(220, 320) });
+          rot: rnd(0, 6.28), vr: rnd(-.3, .3), flip: rnd(0, 6.28), c: pick(COLS), life: rnd(220, 320) });
       }
     }
     function confettiRain(n) {
       for (let i = 0; i < n; i++) parts.push({ kind: 'confetti', x: rnd(0, W), y: rnd(-40, -10), vx: rnd(-1, 1), vy: rnd(1, 3),
-        w: rnd(6, 11), h: rnd(3, 6), rot: rnd(0, 6.28), vr: rnd(-.2, .2), flip: rnd(0, 6.28), c: pick(COLOURS), life: 400 });
+        w: rnd(6, 11), h: rnd(3, 6), rot: rnd(0, 6.28), vr: rnd(-.2, .2), flip: rnd(0, 6.28), c: pick(COLS), life: 400 });
     }
     function rocket() {
-      parts.push({ kind: 'rocket', x: rnd(W * .15, W * .85), y: H + 10, vx: rnd(-1, 1), vy: -rnd(11, 15) * Math.sqrt(H / 800), c: pick(COLOURS), life: 200 });
+      parts.push({ kind: 'rocket', x: rnd(W * .15, W * .85), y: H + 10, vx: rnd(-1, 1), vy: -rnd(11, 15) * Math.sqrt(H / 800), c: pick(COLS), life: 200 });
     }
     function explode(x, y, c) {
-      const n = 70, c2 = pick(COLOURS);
+      const n = 70, c2 = pick(COLS);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 6.283 + rnd(-.05, .05), s = rnd(2, 6.5) * scale;
         parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c: i % 3 ? c : c2, life: rnd(50, 80), max: 80 });
@@ -69,11 +70,11 @@
     }
     function balloon() {
       const r = rnd(22, 34) * scale;
-      parts.push({ kind: 'balloon', x: rnd(r, W - r), y: H + r * 3, vy: -rnd(1.6, 2.8), r, c: pick(COLOURS), sway: rnd(0, 6.28), life: 900 });
+      parts.push({ kind: 'balloon', x: rnd(r, W - r), y: H + r * 3, vy: -rnd(1.6, 2.8), r, c: pick(COLS), sway: rnd(0, 6.28), life: 900 });
     }
     function hat() {
       parts.push({ kind: 'hat', x: rnd(20, W - 20), y: -50, vx: rnd(-1, 1), vy: rnd(1.5, 3), rot: rnd(-.6, .6), vr: rnd(-.05, .05),
-        s: rnd(26, 40) * scale, c: pick(COLOURS), c2: pick(COLOURS), life: 900 });
+        s: rnd(26, 40) * scale, c: pick(COLS), c2: pick(COLS), life: 900 });
     }
 
     function draw(p) {
