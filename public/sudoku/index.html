@@ -177,7 +177,7 @@ const $ = id => document.getElementById(id);
 const TZ = 'Australia/Sydney';                 // the daily puzzle changes at midnight Sydney time
 const SAVE_KEY = 'sudoku.game.v1', BEST_KEY = 'sudoku.best.v1', OPT_KEY = 'sudoku.opts.v1';
 const DAILY_LEVEL = ['hard', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];   // Sun..Sat
-const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the stubborn' };
+const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the Ecapecas' };
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
