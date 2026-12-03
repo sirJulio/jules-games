@@ -134,7 +134,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
     <button id="undoBtn" type="button" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
     <button id="eraseBtn" type="button" title="Erase (Backspace)"><svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="m8 10 7 7"/></svg>Erase</button>
     <button id="notesBtn" type="button" aria-pressed="false" title="Pencil marks (N, or hold Shift)"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5z"/><path d="m13 6 5 5"/></svg>Notes</button>
-    <button id="autoNotesBtn" type="button" title="Fill every empty square with the numbers it could still be (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01"/><path d="m15 15 2 2 4-4"/></svg>Auto notes</button>
+    <button id="autoNotesBtn" type="button" aria-pressed="false" title="Fill every empty square with the numbers it could still be; tap again to remove them (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01"/><path d="m15 15 2 2 4-4"/></svg>Auto notes</button>
     <button id="hintBtn" type="button" title="Fill in one square"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
   </div>
   <div class="pad" id="pad"></div>
@@ -213,7 +213,7 @@ for (let d = 1; d <= 9; d++) {
 function blankGame(p, level, extra) {
   return Object.assign({
     level, puzzle: p.puzzle.slice(), solution: p.solution.slice(), values: p.puzzle.slice(),
-    notes: new Array(81).fill(0), hinted: [], elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
+    notes: new Array(81).fill(0), mine: new Array(81).fill(0), autoOn: false, hinted: [], elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
   }, extra || {});
 }
 async function newGame(level, seed, extra) {
@@ -246,11 +246,11 @@ function startDaily() { const date = sydneyDate(); newGame(dailyLevel(date), 'da
 function save() { if (G) store.set(SAVE_KEY, G); }
 
 // ---------- Moves
-function snapshot() { return { values: G.values.slice(), notes: G.notes.slice(), hinted: G.hinted.slice() }; }
+function snapshot() { return { values: G.values.slice(), notes: G.notes.slice(), mine: G.mine.slice(), autoOn: G.autoOn, hinted: G.hinted.slice() }; }
 function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 300) undoStack.shift(); }
 function undo() {
   if (!G || G.done || paused || !undoStack.length) return;
-  const s = undoStack.pop(); G.values = s.values; G.notes = s.notes; G.hinted = s.hinted;
+  const s = undoStack.pop(); G.values = s.values; G.notes = s.notes; G.mine = s.mine; G.autoOn = s.autoOn; G.hinted = s.hinted;
   save(); render();
 }
 function select(i) { if (paused || busy) return; sel = i; render(); cells[i].focus({ preventScroll: true }); }
@@ -261,6 +261,8 @@ function input(d, asNote) {
   if (asNote) {
     if (G.values[i]) return;
     pushUndo(); G.notes[i] ^= 1 << (d - 1);
+    // remember the player's own marks, so Auto notes can later take away only its own
+    if (G.notes[i] & (1 << (d - 1))) G.mine[i] |= 1 << (d - 1); else G.mine[i] &= ~(1 << (d - 1));
   } else {
     pushUndo();
     if (G.values[i] === d) { G.values[i] = 0; }              // same number again clears it
@@ -300,20 +302,28 @@ function hint() {
   if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
   sel = i; save(); render(); checkDone(); celebrate(i);
 }
-// Auto notes: every empty square gets the numbers not already in its row, column or box.
-// Replaces any pencil marks you had; Undo brings them back.
+// Auto notes is a toggle. On: every empty square also gets the numbers not already in its row, column or box.
+// Off again: those automatic marks go, and only the ones the player wrote themselves stay.
 function fillNotes() {
   if (!G || G.done || paused || busy) return;
-  const next = G.notes.slice();
-  for (let i = 0; i < 81; i++) {
-    if (G.values[i]) { next[i] = 0; continue; }
-    let m = 0x1ff; for (const p of E.PEERS[i]) if (G.values[p]) m &= ~(1 << (G.values[p] - 1));
-    next[i] = m;
+  pushUndo();
+  const mine = G.notes.map((m, i) => m & G.mine[i]);     // the player's own marks that are still showing
+  if (G.autoOn) {
+    G.notes = mine; G.autoOn = false;
+    toast('Automatic pencil marks removed. Yours are still there.');
+  } else {
+    for (let i = 0; i < 81; i++) {
+      if (G.values[i]) { G.notes[i] = 0; continue; }
+      let m = 0x1ff; for (const p of E.PEERS[i]) if (G.values[p]) m &= ~(1 << (G.values[p] - 1));
+      G.notes[i] = mine[i] | m;
+    }
+    G.autoOn = true;
+    toast('Pencil marks filled in. Tap Auto notes again to remove them.');
   }
-  if (next.every((m, i) => m === G.notes[i])) { toast('Pencil marks are already up to date.'); return; }
-  pushUndo(); G.notes = next;
-  save(); render(); toast('Pencil marks filled in. Undo takes them back.');
+  G.mine = mine;
+  save(); render();
 }
+
 function checkDone() {
   if (G.values.some(v => !v)) return;
   if (G.values.every((v, i) => v === G.solution[i])) {
@@ -385,6 +395,7 @@ function render() {
   $('undoBtn').disabled = !undoStack.length || G.done;
   $('hintBtn').disabled = G.done;
   $('autoNotesBtn').disabled = G.done;
+  $('autoNotesBtn').setAttribute('aria-pressed', !!G.autoOn);
   $('pauseBtn').hidden = G.done;
   $('notesBtn').setAttribute('aria-pressed', notesMode);
   document.body.classList.toggle('notesmode', notesMode);
@@ -521,6 +532,7 @@ document.addEventListener('keydown', e => {
   const saved = store.get(SAVE_KEY, null);
   if (saved && Array.isArray(saved.puzzle) && saved.puzzle.length === 81 && (!saved.done || saved.daily === sydneyDate())) {
     G = Object.assign(blankGame(saved, saved.level), saved);
+    if (!Array.isArray(saved.mine)) G.mine = G.notes.slice();   // saves from before Auto notes could be undone
     render(); startClock(); return;               // a finished daily stays on screen until tomorrow's
   }
   startDaily();
