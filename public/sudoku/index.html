@@ -65,6 +65,10 @@ button:disabled{opacity:.4;cursor:default}
 .notes span.on{color:var(--fg);background:var(--same);border-radius:3px}
 .board.done .cell{animation:pop .5s ease both}
 @keyframes pop{40%{transform:scale(1.12)}100%{transform:none}}
+.pts{position:absolute;transform:translate(-50%,-20%);font:700 clamp(.9rem,3.6cqi,1.3rem) var(--body);color:var(--accent);pointer-events:none;z-index:5;
+  text-shadow:0 1px 0 var(--cell),0 0 6px var(--cell);animation:ptsUp 1s ease-out both;white-space:nowrap}
+.pts.fast{color:var(--entry)}.pts.unit{color:var(--hint);font-size:clamp(1.1rem,4.6cqi,1.6rem)}.pts.bad{color:var(--bad)}
+@keyframes ptsUp{0%{opacity:0;transform:translate(-50%,10%) scale(.7)}15%{opacity:1;transform:translate(-50%,-30%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
 .cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;background:var(--panel);border-radius:6px;border:2px solid var(--thick);text-align:center;padding:16px}
 .cover p{margin:0;color:var(--muted)}
 .cover h2{font-family:var(--display);margin:0;font-size:1.5rem}
@@ -97,7 +101,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 .setting:first-of-type{border-top:0}
 .setting input{width:20px;height:20px;accent-color:var(--accent)}
 .stats{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 4px;font-variant-numeric:tabular-nums}
-.stats dt{color:var(--muted)}.stats dd{margin:0;font-weight:600}
+.stats dt{color:var(--muted)}.stats dd{margin:0;font-weight:600}.stats dt:empty+dd{font-weight:400;color:var(--muted);font-size:.85rem;margin-top:-4px}
 .toast{width:max-content;max-width:calc(100vw - 32px);text-align:center;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:.9rem;z-index:20}
 @media (prefers-reduced-motion:reduce){.board.done .cell{animation:none}}
 @media (pointer:coarse){.foot .hintline{display:none}}
@@ -121,6 +125,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
       <span>Time <b id="timer">0:00</b></span>
       <span id="mistakesWrap">Mistakes <b id="mistakes">0</b></span>
       <span>Hints <b id="hints">0</b></span>
+      <span>Score <b id="score">0</b></span>
       <button class="ghost" id="pauseBtn" type="button" aria-label="Pause">Pause</button>
     </div>
   </header>
@@ -180,7 +185,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 const E = window.SudokuEngine;
 const $ = id => document.getElementById(id);
 const TZ = 'Australia/Sydney';                 // the daily puzzle changes at midnight Sydney time
-const SAVE_KEY = 'sudoku.game.v1', BEST_KEY = 'sudoku.best.v1', OPT_KEY = 'sudoku.opts.v1';
+const SAVE_KEY = 'sudoku.game.v1', BEST_KEY = 'sudoku.best.v1', SCORE_KEY = 'sudoku.topScore.v1', OPT_KEY = 'sudoku.opts.v1';
 const DAILY_LEVEL = ['hard', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'];   // Sun..Sat
 const LEVEL_NOTE = { easy: 'A gentle start', medium: 'Needs a little thought', hard: 'Pairs and pointing', expert: 'For the Ecapecas' };
 
@@ -218,7 +223,7 @@ for (let d = 1; d <= 9; d++) {
 function blankGame(p, level, extra) {
   return Object.assign({
     level, puzzle: p.puzzle.slice(), solution: p.solution.slice(), values: p.puzzle.slice(),
-    notes: new Array(81).fill(0), mine: new Array(81).fill(0), autoOn: false, hinted: [], elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
+    notes: new Array(81).fill(0), mine: new Array(81).fill(0), autoOn: false, hinted: [], score: 0, scored: [], unitsDone: [], lastAt: 0, finishBonus: 0, elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
   }, extra || {});
 }
 async function newGame(level, seed, extra) {
@@ -273,8 +278,9 @@ function input(d, asNote) {
     if (G.values[i] === d) { G.values[i] = 0; }              // same number again clears it
     else {
       G.values[i] = d; G.notes[i] = 0;
-      if (d !== G.solution[i] && opts.mistakes) G.mistakes++;
+      if (d !== G.solution[i] && opts.mistakes) { G.mistakes++; addPoints(i, -SCORE[G.level].base, 'bad'); }
       if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
+      if (d === G.solution[i]) scorePlacement(i, true);
     }
   }
   save(); render(); checkDone();
@@ -304,6 +310,8 @@ function hint() {
   pushUndo();
   const d = G.solution[i];
   G.values[i] = d; G.notes[i] = 0; G.hinted.push(i); G.hints++;
+  if (!G.scored.includes(i)) G.scored.push(i);          // a hinted square earns nothing
+  scoreUnits(i);
   if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
   sel = i; save(); render(); checkDone(); celebrate(i);
 }
@@ -351,6 +359,7 @@ async function autoComplete() {
   for (const i of todo) {
     const d = G.solution[i];
     G.values[i] = d; G.notes[i] = 0;
+    scorePlacement(i, false);
     for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
     render();
     if (todo.length > 1) celebrate(i);
@@ -362,7 +371,7 @@ async function autoComplete() {
 function checkDone() {
   if (G.values.some(v => !v)) return;
   if (G.values.every((v, i) => v === G.solution[i])) {
-    G.done = true; stopClock(); save(); render();
+    stopClock(); G.done = true; G.finishBonus = finishBonus(); G.score += G.finishBonus; save(); render();
     board.classList.add('done');
     setTimeout(() => Party.start('You get an appreciation explosion', showDone), 600);
   } else toast("Every square is filled, but something isn't right yet.");
@@ -390,6 +399,60 @@ function celebrate(i) {
     ], { duration: 520, delay: dist * 55, easing: 'ease-out' });
   }
   if (units.length > 1) toast(units.length === 3 ? 'Row, column and box!' : 'Double!');
+}
+
+// ---------- Score
+// Each correct number earns the level's base points, up to double if it comes quickly after your last one
+// (the bonus shrinks to nothing over 30 seconds). Finishing a row, column or box adds twice the base.
+// A wrong number costs the base. Hinted squares earn nothing. Solving adds a finish bonus, bigger the
+// further under par you are. Each square and each row/column/box only ever scores once.
+const SCORE = {
+  easy:   { base: 10, par: 6 * 60 },
+  medium: { base: 20, par: 12 * 60 },
+  hard:   { base: 35, par: 20 * 60 },
+  expert: { base: 50, par: 30 * 60 },
+};
+function scorePlacement(i, quick) {
+  if (G.scored.includes(i)) return;
+  G.scored.push(i);
+  const base = SCORE[G.level].base;
+  const gap = G.elapsed - (G.lastAt || 0);
+  G.lastAt = G.elapsed;
+  const mult = quick ? 1 + Math.max(0, (30 - gap) / 30) : 1;
+  addPoints(i, Math.round(base * mult), mult >= 1.5 ? 'fast' : '');
+  scoreUnits(i);
+}
+function scoreUnits(i) {
+  const ids = [E.R[i], 9 + E.C[i], 18 + E.B[i]];
+  const units = [E.ROWS[E.R[i]], E.COLS[E.C[i]], E.BOXES[E.B[i]]];
+  ids.forEach((id, k) => {
+    if (G.unitsDone.includes(id) || !units[k].every(c => G.values[c] === G.solution[c])) return;
+    G.unitsDone.push(id);
+    addPoints(i, SCORE[G.level].base * 2, 'unit', (k + 1) * 140);
+  });
+}
+function finishBonus() {
+  const { base, par } = SCORE[G.level];
+  const fast = Math.max(0, (par - G.elapsed) / par);
+  return Math.round(base * 10 + base * 30 * fast);
+}
+function addPoints(i, pts, kind, delay = 0) {
+  G.score = Math.max(0, G.score + pts);
+  $('score').textContent = G.score.toLocaleString('en-AU');
+  floatPoints(i, pts, kind, delay);
+}
+function floatPoints(i, pts, kind, delay) {
+  if (calm.matches || !pts) return;
+  const wrap = document.querySelector('.boardwrap');
+  const cell = cells[i].getBoundingClientRect(), box = wrap.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'pts ' + (kind || '') + (pts < 0 ? ' bad' : '');
+  el.textContent = (pts > 0 ? '+' : '') + pts;
+  el.style.left = (cell.left - box.left + cell.width / 2) + 'px';
+  el.style.top = (cell.top - box.top) + 'px';
+  el.style.animationDelay = delay + 'ms';
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 1100 + delay);
 }
 
 // ---------- Drawing
@@ -426,6 +489,7 @@ function render() {
   $('mistakes').textContent = G.mistakes;
   $('mistakesWrap').hidden = !opts.mistakes;
   $('hints').textContent = G.hints;
+  $('score').textContent = (G.score || 0).toLocaleString('en-AU');
   $('timer').parentElement.hidden = !opts.timer;
   $('undoBtn').disabled = !undoStack.length || G.done;
   $('hintBtn').disabled = G.done;
@@ -471,16 +535,21 @@ function hideCover() { $('cover').hidden = true; }
 
 // ---------- Finishing
 function showDone() {
+  const name = E.LEVELS[G.level].name, lname = name.toLowerCase();
   const best = store.get(BEST_KEY, {});
   const clean = G.hints === 0;
   const prev = best[G.level];
   const isBest = clean && (!prev || G.elapsed < prev);
   if (isBest) { best[G.level] = Math.floor(G.elapsed); store.set(BEST_KEY, best); }
-  const name = E.LEVELS[G.level].name;
-  $('doneTitle').textContent = isBest && prev ? 'New best time!' : 'Solved!';
-  $('doneText').textContent = G.daily ? `That's today's ${name.toLowerCase()} puzzle done. A new one arrives at midnight Sydney time.` : `A ${name.toLowerCase()} puzzle, finished.`;
-  const rows = [['Time', fmt(G.elapsed)], ['Mistakes', opts.mistakes ? G.mistakes : '—'], ['Hints', G.hints],
-    [`Best ${name.toLowerCase()}`, best[G.level] ? fmt(best[G.level]) : '—']];
+  const bs = store.get(SCORE_KEY, {}), prevScore = bs[G.level];
+  const topScore = !prevScore || G.score > prevScore;
+  if (topScore) { bs[G.level] = G.score; store.set(SCORE_KEY, bs); }
+  $('doneTitle').textContent = topScore && prevScore ? 'New top score!' : isBest && prev ? 'New best time!' : 'Solved!';
+  $('doneText').textContent = G.daily ? `That's today's ${lname} puzzle done. A new one arrives at midnight Sydney time.` : `A ${lname} puzzle, finished.`;
+  const n = x => x.toLocaleString('en-AU');
+  const rows = [['Score', `${n(G.score)}${topScore && prevScore ? ' 🏆' : ''}`], ['', `including ${n(G.finishBonus || 0)} for finishing`],
+    [`Top score, ${lname}`, n(bs[G.level])], ['Time', fmt(G.elapsed)], ['Mistakes', opts.mistakes ? G.mistakes : '—'], ['Hints', G.hints],
+    [`Best time, ${lname}`, best[G.level] ? fmt(best[G.level]) : '—']];
   if (!clean) rows.push(['', 'Best times count games without hints.']);
   $('doneStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   $('doneDlg').showModal();
@@ -569,7 +638,8 @@ document.addEventListener('keydown', e => {
   const saved = store.get(SAVE_KEY, null);
   if (saved && Array.isArray(saved.puzzle) && saved.puzzle.length === 81 && (!saved.done || saved.daily === sydneyDate())) {
     G = Object.assign(blankGame(saved, saved.level), saved);
-    if (!Array.isArray(saved.mine)) G.mine = G.notes.slice();   // saves from before Auto notes could be undone
+    if (!Array.isArray(saved.mine)) G.mine = G.notes.slice();
+    if (!Array.isArray(saved.scored)) G.scored = G.values.map((v, i) => v && !saved.puzzle[i] ? i : -1).filter(i => i >= 0);   // older saves: no points for squares already filled   // saves from before Auto notes could be undone
     render(); startClock(); return;               // a finished daily stays on screen until tomorrow's
   }
   startDaily();
