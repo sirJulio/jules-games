@@ -75,6 +75,9 @@ button:disabled{opacity:.4;cursor:default}
 .tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
 .tools button[aria-pressed="true"] svg{stroke:var(--onAccent)}
 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+.autocomplete{width:100%;padding:12px;font-size:1rem;animation:acIn .35s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes acIn{from{transform:scale(.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){.autocomplete{animation:none}}
 .pad button{padding:10px 0 6px;font-size:clamp(1.2rem,5.4vw,1.6rem);font-weight:600;display:grid;justify-items:center;gap:1px;color:var(--entry)}
 .pad button small{font-size:.65rem;color:var(--muted);font-weight:400}
 .pad button.full{opacity:.35}
@@ -138,6 +141,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
     <button id="autoNotesBtn" type="button" aria-pressed="false" title="Fill every empty square with the numbers it could still be; tap again to remove them (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01"/><path d="m15 15 2 2 4-4"/></svg>Auto notes</button>
     <button id="hintBtn" type="button" title="Fill in one square"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
   </div>
+  <button class="primary autocomplete" id="autoCompleteBtn" type="button" hidden>✨ Auto complete</button>
   <div class="pad" id="pad"></div>
 
   <div class="foot">
@@ -325,6 +329,36 @@ function fillNotes() {
   save(); render();
 }
 
+// Auto complete is offered once there's nothing left to work out: no wrong numbers on the board,
+// and every empty square has exactly one number it could be.
+function canAutoComplete() {
+  if (!G || G.done || busy) return false;
+  let empty = 0;
+  for (let i = 0; i < 81; i++) {
+    const v = G.values[i];
+    if (v) { if (v !== G.solution[i]) return false; continue; }
+    empty++;
+    let m = 0x1ff; for (const p of E.PEERS[i]) if (G.values[p]) m &= ~(1 << (G.values[p] - 1));
+    if (m & (m - 1)) return false;              // more than one possibility left here
+  }
+  return empty > 0;
+}
+async function autoComplete() {
+  if (!canAutoComplete()) return;
+  busy = true; sel = -1; $('autoCompleteBtn').hidden = true;
+  const todo = [];
+  for (let i = 0; i < 81; i++) if (!G.values[i]) todo.push(i);
+  for (const i of todo) {
+    const d = G.solution[i];
+    G.values[i] = d; G.notes[i] = 0;
+    for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
+    render();
+    if (todo.length > 1) celebrate(i);
+    await new Promise(r => setTimeout(r, calm.matches ? 0 : 110));
+  }
+  busy = false; save(); checkDone();
+}
+
 function checkDone() {
   if (G.values.some(v => !v)) return;
   if (G.values.every((v, i) => v === G.solution[i])) {
@@ -401,6 +435,7 @@ function render() {
   $('notesBtn').setAttribute('aria-pressed', notesMode);
   document.body.classList.toggle('notesmode', notesMode);
   if (!G.done) board.classList.remove('done');
+  $('autoCompleteBtn').hidden = !canAutoComplete();
   updateTimer();
 }
 function fmt(s) {
@@ -481,6 +516,7 @@ $('doneNew').onclick = () => { $('doneDlg').close(); openNew(); };
 $('newBtn').onclick = openNew;
 $('settingsBtn').onclick = () => $('settingsDlg').showModal();
 $('autoNotesBtn').onclick = fillNotes;
+$('autoCompleteBtn').onclick = autoComplete;
 for (const dlg of document.querySelectorAll('dialog')) {
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
 }
