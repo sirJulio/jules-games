@@ -7,8 +7,8 @@
 //      The first finish of a given puzzle counts; replaying the same puzzle doesn't add another.
 // No accounts: a player is a random id kept in their browser, with a display name they choose.
 
-const LEVELS = { easy: 10, medium: 20, hard: 35, expert: 50 };     // base points, as in public/sudoku/index.html
-const BOARD = /^(easy|medium|hard|expert|daily:\d{4}-\d{2}-\d{2})$/;
+const LEVELS = { easy: 10, medium: 20, hard: 35, expert: 50, ecapeca: 75 };     // base points, as in public/sudoku/index.html
+const BOARD = /^(easy|medium|hard|expert|ecapeca|daily:\d{4}-\d{2}-\d{2})$/;
 let ready = false;
 
 async function setup(db) {
