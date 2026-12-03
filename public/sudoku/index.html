@@ -6,7 +6,7 @@
 <title>Sudoku · jdunne.au</title>
 <meta name="description" content="Sudoku in the browser: four levels, a daily puzzle, pencil marks, and links to send a puzzle to a friend.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: one column. Header with status, the board, tool buttons, then the 1–9 pad. Same palette as the rest of games.jdunne.au. */
 :root{
@@ -48,27 +48,39 @@ button:disabled{opacity:.4;cursor:default}
 
 /* Board: 9×9 cells; thick lines between 3×3 boxes. Sizes scale with the board's own width. */
 .boardwrap{position:relative;container-type:inline-size}
-.board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);aspect-ratio:1;border:2px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--thick);gap:2px;
+/* Board colours come from themes.js as --b-* variables, with --ink-* (black or white) for numbers on each background. */
+.board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);aspect-ratio:1;border:2px solid var(--b-thick);border-radius:6px;overflow:hidden;background:var(--b-thick);gap:2px;
   touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.box{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);min-height:0;gap:1px;background:var(--thin);min-width:0}
-.cell{position:relative;background:var(--cell);display:grid;place-items:center;font-size:6.2cqi;line-height:1;color:var(--given);font-weight:600;cursor:pointer;
+.box{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);min-height:0;gap:1px;background:var(--b-thin);min-width:0}
+.cell{position:relative;background:var(--b-cell);display:grid;place-items:center;font-size:6.2cqi;line-height:1;color:var(--ink-cell);font-weight:700;cursor:pointer;
   border:0;border-radius:0;padding:0;font-family:var(--body);min-width:0;min-height:0}
 .cell:focus-visible{outline:none}
-.cell.peer{background:var(--peer)}
-.cell.same{background:var(--same)}
-.cell.sel{background:var(--sel)}
-.cell.entry{color:var(--entry);font-weight:400}
-.cell.hinted{color:var(--hint);font-weight:400}
-.cell.bad{color:var(--bad);background:var(--badBg)}
-.cell.sel.bad{background:color-mix(in srgb,var(--badBg) 60%,var(--sel))}
-.notes{position:absolute;inset:6%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:2.4cqi;font-weight:600;color:var(--note)}
+.cell.peer{background:var(--b-peer);color:var(--ink-peer)}
+.cell.same{background:var(--b-same);color:var(--ink-same)}
+.cell.sel{background:var(--b-sel);color:var(--ink-sel)}
+.cell.entry,.cell.hinted{font-weight:400}
+.cell.hinted{text-decoration:underline dotted;text-decoration-thickness:.08em;text-underline-offset:.15em}
+.cell.bad{background:var(--b-bad);color:var(--ink-bad);text-decoration:underline wavy;text-decoration-thickness:.07em;text-underline-offset:.12em}
+.cell.sel.bad{background:var(--b-selBad);color:var(--ink-selBad)}
+.notes{position:absolute;inset:6%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:2.4cqi;font-weight:500;color:inherit}
 .notes span{display:grid;place-items:center}
-.notes span.on{color:var(--fg);background:var(--same);border-radius:3px}
+.notes span.on{color:var(--ink-same);background:var(--b-same);border-radius:3px;font-weight:700}
+/* Designs */
+[data-design="tiles"] .board,[data-design="bubbles"] .board{gap:5px;padding:4px;border-radius:14px;border-width:0}
+[data-design="tiles"] .box,[data-design="bubbles"] .box{gap:3px;padding:3px;border-radius:8px}
+[data-design="tiles"] .cell{border-radius:6px}
+[data-design="bubbles"] .box{background:var(--b-cell);gap:2px}
+[data-design="bubbles"] .cell{border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--b-thin)}
+[data-design="print"] .board{border-radius:0;border-width:3px}
+[data-design="print"] .cell{font-family:var(--display);font-weight:600}
+[data-design="print"] .cell.entry,[data-design="print"] .cell.hinted{font-family:"Caveat","Segoe Print","Bradley Hand",cursive;font-weight:600;font-size:7cqi}
+[data-design="glow"] .board{border-radius:10px;box-shadow:0 0 0 1px var(--b-thick),0 8px 30px color-mix(in srgb,var(--b-flash) 35%,transparent)}
+[data-design="glow"] .cell.sel{box-shadow:inset 0 0 0 2px var(--b-flash),inset 0 0 14px color-mix(in srgb,var(--b-flash) 70%,transparent)}
 .board.done .cell{animation:pop .5s ease both}
 @keyframes pop{40%{transform:scale(1.12)}100%{transform:none}}
-.pts{position:absolute;transform:translate(-50%,-20%);font:700 clamp(.9rem,3.6cqi,1.3rem) var(--body);color:var(--accent);pointer-events:none;z-index:5;
-  text-shadow:0 1px 0 var(--cell),0 0 6px var(--cell);animation:ptsUp 1s ease-out both;white-space:nowrap}
-.pts.fast{color:var(--entry)}.pts.unit{color:var(--hint);font-size:clamp(1.1rem,4.6cqi,1.6rem)}.pts.bad{color:var(--bad)}
+.pts{position:absolute;transform:translate(-50%,-20%);font:800 clamp(.9rem,3.6cqi,1.3rem) var(--body);color:var(--ink-cell);pointer-events:none;z-index:5;
+  text-shadow:0 0 3px var(--b-cell),0 0 8px var(--b-cell);animation:ptsUp 1s ease-out both;white-space:nowrap}
+.pts.unit{font-size:clamp(1.1rem,4.6cqi,1.6rem)}
 @keyframes ptsUp{0%{opacity:0;transform:translate(-50%,10%) scale(.7)}15%{opacity:1;transform:translate(-50%,-30%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
 .cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;background:var(--panel);border-radius:6px;border:2px solid var(--thick);text-align:center;padding:16px}
 .cover p{margin:0;color:var(--muted)}
@@ -115,6 +127,24 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 .choices button{display:flex;justify-content:space-between;align-items:center;text-align:left}
 .choices button span{font-weight:400;color:var(--muted);font-size:.85rem}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+dialog#settingsDlg{max-height:calc(100dvh - 32px);overflow-y:auto}
+.sub{font:600 .8rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 8px}
+.designs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.design{display:grid;gap:4px;justify-items:center;padding:6px 2px;border-radius:10px;font-size:.72rem;font-weight:600;color:var(--muted);background:transparent;border:2px solid transparent}
+.design[aria-checked="true"]{border-color:var(--accent);color:var(--fg)}
+.mini{width:100%;max-width:56px;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;border-radius:6px;background:var(--b-thick)}
+.mini i{background:var(--b-cell);display:grid;place-items:center;font:700 .6rem var(--body);font-style:normal;color:var(--ink-cell)}
+.mini i:nth-child(5){background:var(--b-sel);color:var(--ink-sel)}
+.mini i:nth-child(2),.mini i:nth-child(4),.mini i:nth-child(6),.mini i:nth-child(8){background:var(--b-peer);color:var(--ink-peer)}
+.mini[data-design="tiles"] i{border-radius:3px}.mini[data-design="bubbles"] i{border-radius:50%}.mini[data-design="print"]{border-radius:0}
+.mini[data-design="print"] i{font-family:var(--display)}
+.colours{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.colours summary{cursor:pointer;font-weight:600;padding:4px 0}
+.hintsmall{font-size:.8rem;margin:6px 0 8px!important}
+.swatches{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.swatches label{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.swatches input{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;flex:0 0 auto}
+@media (max-width:420px){.swatches{grid-template-columns:1fr}}
 .setting{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .setting:first-of-type{border-top:0}
 .setting input{width:20px;height:20px;accent-color:var(--accent)}
@@ -126,6 +156,7 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 </style>
 <script src="engine.js"></script>
 <script src="party.js"></script>
+<script src="themes.js"></script>
 </head>
 <body>
 <div class="wrap" id="app">
@@ -183,6 +214,15 @@ dialog p{margin:0 0 12px;color:var(--muted)}
 
 <dialog id="settingsDlg">
   <h2>Settings</h2>
+  <h3 class="sub">Board</h3>
+  <div class="designs" id="designs" role="radiogroup" aria-label="Board design"></div>
+  <details class="colours" id="colourBox">
+    <summary>Change the colours</summary>
+    <p class="hintsmall">Numbers are always black or white, whichever stands out more on the square behind them.</p>
+    <div class="swatches" id="swatches"></div>
+    <button type="button" class="ghost" id="resetColours">Back to the <span id="resetName"></span> colours</button>
+  </details>
+  <h3 class="sub">Playing</h3>
   <label class="setting"><input type="checkbox" id="optMistakes" checked> Show mistakes straight away</label>
   <label class="setting"><input type="checkbox" id="optAutoNotes" checked> Clear pencil marks when a number is placed</label>
   <label class="setting"><input type="checkbox" id="optSame" checked> Highlight matching numbers</label>
@@ -231,6 +271,48 @@ let sel = -1;            // selected cell
 let notesMode = false;
 let undoStack = [];
 let tickHandle = 0, lastTick = 0, paused = false, busy = false;
+
+// ---------- Board look: design and colours (themes.js)
+const T = window.SudokuThemes;
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+let currentLook = { palette: {}, party: [] };
+function applyLook() {
+  const key = T.THEMES[opts.theme] ? opts.theme : 'classic';
+  currentLook = T.apply(document.querySelector('.boardwrap'), key, (opts.colours || {})[key], darkQuery.matches);
+}
+darkQuery.addEventListener?.('change', () => { applyLook(); buildLookUI(); });
+function buildLookUI() {
+  const key = T.THEMES[opts.theme] ? opts.theme : 'classic';
+  $('designs').innerHTML = '';
+  for (const [k, th] of Object.entries(T.THEMES)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'design'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === key);
+    const mini = document.createElement('span'); mini.className = 'mini';
+    mini.innerHTML = [5, '', 3, '', 7, '', 1, '', 9].map(d => `<i>${d}</i>`).join('');
+    T.apply(mini, k, (opts.colours || {})[k], darkQuery.matches);
+    b.append(mini, th.name);
+    b.onclick = () => { opts.theme = k; store.set(OPT_KEY, opts); applyLook(); buildLookUI(); };
+    $('designs').appendChild(b);
+  }
+  $('resetName').textContent = T.THEMES[key].name;
+  $('swatches').innerHTML = '';
+  for (const [slot, label] of T.SLOTS) {
+    const l = document.createElement('label');
+    const inp = document.createElement('input'); inp.type = 'color'; inp.value = currentLook.palette[slot];
+    inp.oninput = () => {
+      opts.colours = opts.colours || {}; opts.colours[key] = Object.assign({}, opts.colours[key], { [slot]: inp.value });
+      store.set(OPT_KEY, opts); applyLook(); render();
+      const m = $('designs').querySelector('[aria-checked="true"] .mini'); if (m) T.apply(m, key, opts.colours[key], darkQuery.matches);
+    };
+    l.append(inp, label); $('swatches').appendChild(l);
+  }
+}
+$('resetColours').onclick = () => {
+  const key = T.THEMES[opts.theme] ? opts.theme : 'classic';
+  if (opts.colours) delete opts.colours[key];
+  store.set(OPT_KEY, opts); applyLook(); buildLookUI();
+};
+applyLook();
 
 // ---------- Board elements
 const board = $('board'), pad = $('pad');
@@ -404,7 +486,7 @@ function checkDone() {
   if (G.values.every((v, i) => v === G.solution[i])) {
     stopClock(); G.done = true; G.finishBonus = finishBonus(); G.score += G.finishBonus; save(); render();
     board.classList.add('done');
-    setTimeout(() => Party.start('You get an appreciation explosion', showDone), 600);
+    setTimeout(() => Party.start('You get an appreciation explosion', showDone, currentLook.party), 600);
   } else toast("Every square is filled, but something isn't right yet.");
 }
 
@@ -415,7 +497,7 @@ function celebrate(i) {
   if (G.done || calm.matches) return;           // the whole-board animation takes over at the end
   const units = [E.ROWS[E.R[i]], E.COLS[E.C[i]], E.BOXES[E.B[i]]].filter(u => u.every(k => G.values[k] === G.solution[k]));
   if (!units.length) return;
-  const flash = getComputedStyle(document.documentElement).getPropertyValue('--flash').trim() || '#f5cf5a';
+  const flash = currentLook.palette.flash;
   const delay = new Map();
   for (const u of units) for (const k of u) {
     const dist = Math.max(Math.abs(E.R[k] - E.R[i]), Math.abs(E.C[k] - E.C[i]));
@@ -698,7 +780,7 @@ $('shareBtn').onclick = share;
 $('doneShare').onclick = share;
 $('doneNew').onclick = () => { $('doneDlg').close(); openNew(); };
 $('newBtn').onclick = openNew;
-$('settingsBtn').onclick = () => $('settingsDlg').showModal();
+$('settingsBtn').onclick = () => { buildLookUI(); $('settingsDlg').showModal(); };
 $('scoresBtn').onclick = () => openScores();
 $('autoNotesBtn').onclick = fillNotes;
 $('autoCompleteBtn').onclick = autoComplete;
