@@ -41,6 +41,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .stat svg{width:20px;height:20px}
 .stat.right{justify-content:flex-end}
 .mid{display:flex;gap:6px}
+.mid button{white-space:nowrap}
+@media (max-width:440px){.mid{gap:4px}.mid button{padding:7px 9px}.stat{min-width:0;font-size:1.05rem}.stat svg{width:17px;height:17px}}
 #flagMode{display:flex;align-items:center;gap:6px}
 #flagMode svg{width:18px;height:18px}
 #flagMode[aria-pressed="true"]{background:var(--flag);border-color:var(--flag);color:#fff}
@@ -65,6 +67,26 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 .hint{color:var(--muted);font-size:.78rem;text-align:center;margin:0}
+.msg form{display:flex;gap:6px}
+.msg input{flex:1;min-width:0;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.linkish{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:20px;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(10,14,12,.45)}
+dialog h2{font-family:var(--display);margin:0 0 12px;font-size:1.4rem}
+dialog .row{display:flex;justify-content:flex-end;margin-top:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px}
+.tabs button{padding:5px 10px;font-size:.85rem;border-radius:999px}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.sbwrap{max-height:min(50dvh,440px);overflow-y:auto}
+.sbwrap p{color:var(--muted);margin:0}
+.sb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
+.sb th{font-size:.75rem;color:var(--muted);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.sb td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.sb .num{text-align:right}
+.sb .rank{width:2.2em;color:var(--muted)}
+.sb tr.me td{background:var(--tileHi);font-weight:600}
+.sb tr.gap td{border-bottom:0;padding:2px;color:var(--muted);text-align:center}
+.sbnote{font-size:.85rem;color:var(--muted);margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){.msg{animation:none}}
 body.expert .hint{display:none}
 @media (max-height:520px){h1{font-size:1.3rem}.hint{display:none}body{gap:6px}}
@@ -94,6 +116,7 @@ body.expert .hint{display:none}
   <div class="mid">
     <button id="flagMode" aria-pressed="false" title="When on, a tap places a flag"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg>Flag</button>
     <button id="newBtn">New game</button>
+    <button id="scoresBtn">Scores</button>
   </div>
   <div class="stat right" title="Time"><span id="time">0</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg></div>
 </div>
@@ -101,10 +124,22 @@ body.expert .hint{display:none}
   <div class="board" id="board" role="grid" aria-label="Minefield"></div>
   <div class="msg" id="msg" hidden role="dialog" aria-live="polite">
     <h2 id="msgTitle"></h2><p id="msgText"></p>
+    <div id="submitBox" hidden>
+      <p id="submitMsg"></p>
+      <form id="nameForm" hidden><input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name for the scoreboard"><button class="primary" type="submit">Add my time</button></form>
+    </div>
     <div class="row"><button class="primary" id="againBtn">Play again</button><button id="lookBtn">See board</button></div>
   </div>
 </div>
 <p class="hint" id="hint"></p>
+
+<dialog id="scoresDlg">
+  <h2>Fastest times</h2>
+  <div class="tabs" id="sbTabs" role="tablist"></div>
+  <div class="sbwrap" id="sbBody"></div>
+  <p class="sbnote" id="sbNote"></p>
+  <div class="row"><button class="primary" id="sbDone">Done</button></div>
+</dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- Original art: a round sea-mine with stubby horns, and a pennant flag on a post. -->
@@ -290,10 +325,90 @@ function checkWin() {
   if (!prev || secs < prev) { best[lv] = secs; store.set("ms:best", best); text += prev ? ` New best (was ${fmt(prev)}).` : " That's your best so far."; }
   else text += ` Your best is ${fmt(prev)}.`;
   show("Cleared!", text);
+  offerScore(secs);
 }
 
 function fmt(s) { return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
-function show(t, p) { $("msgTitle").textContent = t; $("msgText").textContent = p; $("msg").hidden = false; $("againBtn").focus({ preventScroll: true }); }
+function show(t, p) { $("msgTitle").textContent = t; $("msgText").textContent = p; $("submitBox").hidden = true; $("msg").hidden = false; $("againBtn").focus({ preventScroll: true }); }
+
+// ---------- Shared scoreboards, one per level (src/minesweeper.js). Each player's quickest clear counts.
+// No accounts: the same random player id and display name as Sudoku, kept in this browser.
+const PLAYER_KEY = "sudoku.player.v1", NAME_KEY = "sudoku.name.v1";
+function playerId() {
+  let id = store.get(PLAYER_KEY, "");
+  if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36); store.set(PLAYER_KEY, id); }
+  return id;
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let pending = null;   // the win waiting for a name
+function offerScore(secs) {
+  pending = { level: lv, secs };
+  $("submitBox").hidden = false;
+  const name = store.get(NAME_KEY, "");
+  if (name) { submitScore(name); return; }
+  $("submitMsg").textContent = "Put your time on the scoreboard?";
+  $("nameForm").hidden = false; $("nameInput").value = "";
+}
+$("nameForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("nameInput").value.trim().replace(/\s+/g, " ").slice(0, 20);
+  if (!name) { $("nameInput").focus(); return; }
+  store.set(NAME_KEY, name); submitScore(name);
+});
+async function submitScore(name) {
+  const p = pending; if (!p) return;
+  $("nameForm").hidden = true;
+  $("submitMsg").textContent = "Adding your time…";
+  try {
+    const r = await fetch("/api/minesweeper/score", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ player: playerId(), name, level: p.level, secs: p.secs }) });
+    if (!r.ok) throw new Error(r.status);
+    const d = await fetchBoard(p.level).catch(() => null);
+    const me = d && (d.top.find(x => x.me) || d.mine);
+    $("submitMsg").innerHTML = `On the ${LEVELS[p.level].name} board as <b>${esc(name)}</b>${me ? `, where you're <b>#${me.rank}</b>` : ""}. ` +
+      `<button type="button" class="linkish" id="seeBoard">See the scoreboard</button> · <button type="button" class="linkish" id="renameBtn">Not you?</button>`;
+    $("seeBoard").onclick = () => openScores(p.level);
+    $("renameBtn").onclick = () => { store.set(NAME_KEY, ""); $("submitMsg").textContent = "Which name should your times show?"; $("nameForm").hidden = false; $("nameInput").value = name; $("nameInput").focus(); };
+  } catch {
+    $("submitMsg").textContent = "Couldn't reach the scoreboard just now. Your best time is still saved on this device.";
+  }
+}
+async function fetchBoard(board) {
+  const r = await fetch(`/api/minesweeper/scores?board=${encodeURIComponent(board)}&player=${encodeURIComponent(playerId())}`);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+let sbTab = null;
+function openScores(tab) {
+  sbTab = tab || sbTab || lv;
+  $("sbTabs").innerHTML = Object.entries(LEVELS).map(([k, L]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === sbTab}">${L.name}</button>`).join("");
+  for (const b of $("sbTabs").children) b.onclick = () => openScores(b.dataset.k);
+  if (!$("scoresDlg").open) $("scoresDlg").showModal();
+  loadBoard(sbTab);
+}
+async function loadBoard(board) {
+  $("sbBody").innerHTML = "<p>Loading…</p>"; $("sbNote").textContent = "";
+  const mineBest = store.get("ms:best", {})[board];
+  const local = mineBest ? ` Your best on this device: ${fmt(mineBest)}.` : "";
+  try {
+    const d = await fetchBoard(board);
+    if (board !== sbTab) return;
+    if (!d.top.length) $("sbBody").innerHTML = "<p>No times here yet. Clear a field to be the first!</p>";
+    else {
+      const row = r => `<tr class="${r.me ? "me" : ""}"><td class="rank">${r.rank}</td><td>${esc(r.name)}</td><td class="num">${fmt(r.secs)}</td></tr>`;
+      $("sbBody").innerHTML = `<table class="sb"><thead><tr><th>#</th><th>Name</th><th class="num">Time</th></tr></thead><tbody>` +
+        d.top.map(row).join("") + (d.mine ? `<tr class="gap"><td colspan="3">⋯</td></tr>${row(d.mine)}` : "") + "</tbody></table>";
+      $("sbBody").querySelector("tr.me")?.scrollIntoView({ block: "nearest" });
+    }
+    $("sbNote").textContent = `Each player's quickest ${LEVELS[board].name.toLowerCase()} clear. ${d.players} player${d.players === 1 ? "" : "s"} so far.${local}`;
+  } catch {
+    if (board !== sbTab) return;
+    $("sbBody").innerHTML = "<p>Couldn't load the scoreboard just now. Try again in a moment.</p>";
+    $("sbNote").textContent = local.trim();
+  }
+}
+$("scoresBtn").addEventListener("click", () => openScores());
+$("sbDone").addEventListener("click", () => $("scoresDlg").close());
 
 // Input. Mouse: left digs, right flags, left on a number chords. Touch: tap digs (or flags in Flag mode), long-press flags.
 let pressTimer = null, pressIdx = -1, longDone = false, startXY = null;
