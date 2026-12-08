@@ -1,6 +1,6 @@
 # games.jdunne.au
 
-Home of SmukkeGammon (backgammon), Sudoku and future games, served at games.jdunne.au.
+Home of SmukkeGammon (backgammon), Sudoku, Solitaire and future games, served at games.jdunne.au.
 
 Backgammon for two players on separate devices, with an optional bot opponent. Runs on Cloudflare: the page is served as static assets, and each game room is a Durable Object that stores the board and pushes every move to both players over a WebSocket.
 
@@ -11,6 +11,8 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/index.html` — the games landing page (games.jdunne.au)
 - `public/backgammon/index.html` — the backgammon game (games.jdunne.au/backgammon)
 - `public/sudoku/index.html` and `public/sudoku/engine.js` — Sudoku (games.jdunne.au/sudoku). Runs entirely in the browser; progress, settings and best times are kept on the device
+- `public/minesweeper/index.html` — Minesweeper (games.jdunne.au/minesweeper). Runs entirely in the browser; best times are kept on the device
+- `public/solitaire/index.html` — Klondike solitaire (games.jdunne.au/solitaire). Runs entirely in the browser; the game in progress, settings and stats are kept on the device. `?deal=N&draw=1|3` opens a numbered deal
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
 - `wrangler.toml` — Cloudflare settings

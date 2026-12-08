@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minesweeper · jdunne.au</title>
+<meta name="description" content="Classic Minesweeper in the browser: Beginner, Intermediate and Expert, flags, and a first click that's always safe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;800&display=swap">
+<style>
+/* Layout: header, status bar, then the board sized by script to the space left over, so the page never scrolls. */
+:root{
+  --bg:#eef0ec; --fg:#1d2420; --muted:#5d6a62; --panel:#ffffff; --line:#d5dbd6; --accent:#2f5d4a; --onAccent:#fff;
+  --tile:#8fb9a3; --tileHi:#b5d6c4; --tileLo:#5f8f77; --open:#f6f1e6; --openLine:#ddd4c2; --boom:#d8473a; --wrong:#f3c9c3;
+  --n1:#2a6fb0; --n2:#2f7d4f; --n3:#c0392b; --n4:#4b3a8f; --n5:#8a3b2e; --n6:#1f8a8a; --n7:#1d2420; --n8:#7a7f7c;
+  --flag:#c0392b; --mine:#1d2420;
+  --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
+  --tile:#3d6553; --tileHi:#5a8a73; --tileLo:#24392f; --open:#1f2522; --openLine:#2f3833; --boom:#b8382c; --wrong:#5a2a26;
+  --n1:#7fb8ec; --n2:#7fd19b; --n3:#ff8a80; --n4:#b9a6ff; --n5:#e8a17a; --n6:#6fd6d6; --n7:#e7ece8; --n8:#9aa79f;
+  --flag:#ff6b5e; --mine:#e7ece8; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-highlight-color:transparent;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  height:100dvh;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}
+h1{font-family:var(--display);font-size:clamp(1.4rem,5vw,2rem);margin:0;line-height:1.1}
+.levels{display:flex;gap:4px}
+button{font:600 .9rem var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.levels button{border-radius:999px;padding:5px 11px;font-size:.82rem}
+.levels button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.stat{display:flex;align-items:center;gap:6px;font-weight:800;font-size:1.15rem;min-width:5ch}
+.stat svg{width:20px;height:20px}
+.stat.right{justify-content:flex-end}
+.mid{display:flex;gap:6px}
+#flagMode{display:flex;align-items:center;gap:6px}
+#flagMode svg{width:18px;height:18px}
+#flagMode[aria-pressed="true"]{background:var(--flag);border-color:var(--flag);color:#fff}
+.stage{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+.board{display:grid;gap:0;background:var(--openLine);border:3px solid var(--tileLo);border-radius:8px;overflow:hidden;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.c{width:var(--cs);height:var(--cs);display:grid;place-items:center;font:800 calc(var(--cs)*.58)/1 var(--body);padding:0;border:0;border-radius:0;cursor:pointer;
+  background:var(--tile);box-shadow:inset calc(var(--cs)*.08) calc(var(--cs)*.08) 0 var(--tileHi),inset calc(var(--cs)*-.08) calc(var(--cs)*-.08) 0 var(--tileLo)}
+.c:hover{border:0;filter:brightness(1.06)}
+.c:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+.c.o{background:var(--open);box-shadow:inset 0 0 0 .5px var(--openLine);cursor:default;filter:none}
+.c.o.boom{background:var(--boom)}
+.c.wrong{background:var(--wrong)}
+.c svg{width:72%;height:72%;pointer-events:none}
+.c.press{background:var(--open);box-shadow:inset 0 0 0 .5px var(--openLine)}
+.n1{color:var(--n1)}.n2{color:var(--n2)}.n3{color:var(--n3)}.n4{color:var(--n4)}.n5{color:var(--n5)}.n6{color:var(--n6)}.n7{color:var(--n7)}.n8{color:var(--n8)}
+.msg{position:absolute;inset:auto 0 0 0;margin:auto;width:min(340px,92%);top:0;height:fit-content;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 48px rgba(0,0,0,.28);padding:18px;text-align:center;display:grid;gap:10px;animation:pop .3s cubic-bezier(.3,1.5,.5,1) both}
+.msg h2{font-family:var(--display);margin:0;font-size:1.5rem}
+.msg p{margin:0;color:var(--muted)}
+.msg .row{display:flex;gap:8px;justify-content:center}
+button.primary{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.hint{color:var(--muted);font-size:.78rem;text-align:center;margin:0}
+@media (prefers-reduced-motion:reduce){.msg{animation:none}}
+body.expert .hint{display:none}
+@media (max-height:520px){h1{font-size:1.3rem}.hint{display:none}body{gap:6px}}
+/* Wide, short windows (phones on their side): controls in a column on the left, board on the right. */
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  body{display:grid;grid-template-columns:minmax(150px,200px) 1fr;grid-template-rows:auto 1fr;column-gap:14px}
+  header{grid-column:1;flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+  .levels{flex-direction:column}
+  .bar{grid-column:1;grid-row:2;flex-direction:column;align-items:stretch;justify-content:flex-start}
+  .mid{flex-direction:column}
+  .stat.right{justify-content:flex-start;flex-direction:row-reverse}
+  .stage{grid-column:2;grid-row:1/3}
+}
+</style>
+</head>
+<body>
+<header>
+  <div><a class="back" href="/">← Games</a><h1>Minesweeper</h1></div>
+  <div class="levels" role="group" aria-label="Level">
+    <button data-lv="beginner">Beginner</button>
+    <button data-lv="intermediate">Intermediate</button>
+    <button data-lv="expert">Expert</button>
+  </div>
+</header>
+<div class="bar">
+  <div class="stat" title="Mines left"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mine"/></svg><span id="left">10</span></div>
+  <div class="mid">
+    <button id="flagMode" aria-pressed="false" title="When on, a tap places a flag"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg>Flag</button>
+    <button id="newBtn">New game</button>
+  </div>
+  <div class="stat right" title="Time"><span id="time">0</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg></div>
+</div>
+<div class="stage" id="stage">
+  <div class="board" id="board" role="grid" aria-label="Minefield"></div>
+  <div class="msg" id="msg" hidden role="dialog" aria-live="polite">
+    <h2 id="msgTitle"></h2><p id="msgText"></p>
+    <div class="row"><button class="primary" id="againBtn">Play again</button><button id="lookBtn">See board</button></div>
+  </div>
+</div>
+<p class="hint" id="hint"></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Original art: a round sea-mine with stubby horns, and a pennant flag on a post. -->
+  <symbol id="i-mine" viewBox="0 0 24 24">
+    <g fill="var(--mine)"><circle cx="12" cy="12" r="6.5"/>
+      <rect x="11" y="2.5" width="2" height="4" rx="1"/><rect x="11" y="17.5" width="2" height="4" rx="1"/>
+      <rect x="2.5" y="11" width="4" height="2" rx="1"/><rect x="17.5" y="11" width="4" height="2" rx="1"/>
+      <rect x="11" y="3" width="2" height="4" rx="1" transform="rotate(45 12 12)"/><rect x="11" y="17" width="2" height="4" rx="1" transform="rotate(45 12 12)"/>
+      <rect x="11" y="3" width="2" height="4" rx="1" transform="rotate(-45 12 12)"/><rect x="11" y="17" width="2" height="4" rx="1" transform="rotate(-45 12 12)"/></g>
+    <circle cx="9.7" cy="9.7" r="1.8" fill="#fff" opacity=".75"/>
+  </symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24">
+    <rect x="7" y="3" width="2" height="16" rx="1" fill="var(--fg)"/>
+    <path d="M9 3.5 19 7.5 9 11.5z" fill="var(--flag)"/>
+    <rect x="4" y="18.5" width="10" height="2.5" rx="1.2" fill="var(--fg)"/>
+  </symbol>
+</svg>
+
+<script>
+"use strict";
+const LEVELS = {
+  beginner:     { w: 9,  h: 9,  m: 10, name: "Beginner" },
+  intermediate: { w: 16, h: 16, m: 40, name: "Intermediate" },
+  expert:       { w: 30, h: 16, m: 99, name: "Expert" },
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const $ = id => document.getElementById(id);
+const boardEl = $("board"), stage = $("stage");
+const touchy = matchMedia("(pointer:coarse)").matches;
+$("hint").textContent = touchy
+  ? "Tap to dig. Long-press, or switch on Flag, to mark a mine. Tap a number to clear around it."
+  : "Click to dig. Right-click to flag. Click a number to clear around it once its mines are flagged.";
+
+let lv, W, H, M, rotated, cells, state, opened, flags, startT, tick, flagMode = false;
+// state: "ready" (no mines yet), "play", "won", "lost"
+
+function newGame(level) {
+  lv = level || lv || store.get("ms:level", "beginner");
+  store.set("ms:level", lv);
+  document.body.classList.toggle("expert", lv === "expert");
+  const L = LEVELS[lv];
+  // Expert is wide; on a tall screen (phone held upright) lay it out tall instead so the tiles stay big enough to tap.
+  const r = stage.getBoundingClientRect();
+  rotated = L.w > L.h && r.height > r.width * 1.15;
+  W = rotated ? L.h : L.w; H = rotated ? L.w : L.h; M = L.m;
+  cells = Array.from({ length: W * H }, () => ({ mine: false, n: 0, open: false, flag: false }));
+  state = "ready"; opened = 0; flags = 0;
+  clearInterval(tick); tick = null; startT = 0;
+  $("time").textContent = "0";
+  $("msg").hidden = true;
+  document.querySelectorAll(".levels button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lv === lv));
+  build(); fit(); updateLeft();
+}
+
+function build() {
+  boardEl.style.gridTemplateColumns = `repeat(${W}, var(--cs))`;
+  boardEl.textContent = "";
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < W * H; i++) {
+    const b = document.createElement("button");
+    b.className = "c"; b.dataset.i = i; b.setAttribute("role", "gridcell");
+    b.setAttribute("aria-label", `Row ${Math.floor(i / W) + 1}, column ${i % W + 1}, hidden`);
+    frag.appendChild(b);
+  }
+  boardEl.appendChild(frag);
+}
+
+function fit() {
+  const r = stage.getBoundingClientRect();
+  const cs = Math.max(10, Math.floor(Math.min((r.width - 6) / W, (r.height - 6) / H, 48)));
+  boardEl.style.setProperty("--cs", cs + "px");
+}
+
+function nbrs(i) {
+  const x = i % W, y = (i / W) | 0, out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < W && ny < H) out.push(ny * W + nx);
+  }
+  return out;
+}
+
+// Mines are laid after the first dig, never on that tile or the eight around it, so the first dig always opens an area.
+function layMines(safe) {
+  const banned = new Set([safe, ...nbrs(safe)]);
+  const pool = [];
+  for (let i = 0; i < W * H; i++) if (!banned.has(i)) pool.push(i);
+  for (let k = 0; k < M; k++) {
+    const j = k + Math.floor(Math.random() * (pool.length - k));
+    [pool[k], pool[j]] = [pool[j], pool[k]];
+    cells[pool[k]].mine = true;
+  }
+  cells.forEach((c, i) => { c.n = nbrs(i).filter(j => cells[j].mine).length; });
+  state = "play"; startT = Date.now();
+  tick = setInterval(() => { $("time").textContent = Math.min(999, Math.floor((Date.now() - startT) / 1000)); }, 250);
+}
+
+function el(i) { return boardEl.children[i]; }
+
+function paint(i) {
+  const c = cells[i], b = el(i), pos = `Row ${Math.floor(i / W) + 1}, column ${i % W + 1}`;
+  b.className = "c";
+  b.textContent = "";
+  if (c.open) {
+    b.classList.add("o");
+    if (c.mine) { b.innerHTML = '<svg viewBox="0 0 24 24"><use href="#i-mine"/></svg>'; b.setAttribute("aria-label", pos + ", mine"); }
+    else if (c.n) { b.textContent = c.n; b.classList.add("n" + c.n); b.setAttribute("aria-label", `${pos}, ${c.n}`); }
+    else b.setAttribute("aria-label", pos + ", empty");
+  } else if (c.flag) {
+    b.innerHTML = '<svg viewBox="0 0 24 24"><use href="#i-flag"/></svg>'; b.setAttribute("aria-label", pos + ", flagged");
+  } else b.setAttribute("aria-label", pos + ", hidden");
+}
+
+function dig(i) {
+  if (state === "won" || state === "lost") return;
+  if (state === "ready") layMines(i);
+  const c = cells[i];
+  if (c.flag) return;
+  if (c.open) { chord(i); return; }
+  if (c.mine) { lose(i); return; }
+  // Flood-fill from empty tiles
+  const stack = [i];
+  while (stack.length) {
+    const k = stack.pop(), d = cells[k];
+    if (d.open || d.flag) continue;
+    d.open = true; opened++; paint(k);
+    if (d.n === 0) for (const j of nbrs(k)) if (!cells[j].open && !cells[j].mine) stack.push(j);
+  }
+  checkWin();
+}
+
+// Digging a number whose flags all touch it opens the rest of its neighbours.
+function chord(i) {
+  const c = cells[i];
+  if (!c.open || !c.n) return;
+  const ns = nbrs(i);
+  if (ns.filter(j => cells[j].flag).length !== c.n) return;
+  for (const j of ns) {
+    if (cells[j].open || cells[j].flag) continue;
+    if (cells[j].mine) { lose(j); return; }
+    dig(j);
+    if (state !== "play") return;
+  }
+}
+
+function toggleFlag(i) {
+  if (state === "won" || state === "lost") return;
+  const c = cells[i];
+  if (c.open) return;
+  c.flag = !c.flag; flags += c.flag ? 1 : -1;
+  paint(i); updateLeft();
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+}
+
+function updateLeft() { $("left").textContent = M - flags; }
+
+function stopClock() { clearInterval(tick); tick = null; }
+
+function lose(i) {
+  state = "lost"; stopClock();
+  cells.forEach((c, k) => {
+    if (c.mine && !c.flag) { c.open = true; paint(k); }
+    else if (!c.mine && c.flag) { el(k).classList.add("wrong"); }
+  });
+  el(i).classList.add("boom");
+  show("Boom", "That one was a mine. Have another go?");
+}
+
+function checkWin() {
+  if (opened !== W * H - M) return;
+  state = "won"; stopClock();
+  const secs = Math.max(1, Math.round((Date.now() - startT) / 1000));
+  cells.forEach((c, k) => { if (c.mine && !c.flag) { c.flag = true; paint(k); } });
+  flags = M; updateLeft();
+  $("time").textContent = Math.min(999, secs);
+  const best = store.get("ms:best", {});
+  const prev = best[lv];
+  let text = `${LEVELS[lv].name} cleared in ${fmt(secs)}.`;
+  if (!prev || secs < prev) { best[lv] = secs; store.set("ms:best", best); text += prev ? ` New best (was ${fmt(prev)}).` : " That's your best so far."; }
+  else text += ` Your best is ${fmt(prev)}.`;
+  show("Cleared!", text);
+}
+
+function fmt(s) { return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function show(t, p) { $("msgTitle").textContent = t; $("msgText").textContent = p; $("msg").hidden = false; $("againBtn").focus({ preventScroll: true }); }
+
+// Input. Mouse: left digs, right flags, left on a number chords. Touch: tap digs (or flags in Flag mode), long-press flags.
+let pressTimer = null, pressIdx = -1, longDone = false, startXY = null;
+const LONG_MS = 380;
+boardEl.addEventListener("contextmenu", e => e.preventDefault());
+boardEl.addEventListener("pointerdown", e => {
+  const b = e.target.closest(".c"); if (!b) return;
+  const i = +b.dataset.i;
+  if (e.pointerType === "mouse") {
+    if (e.button === 2) { toggleFlag(i); return; }
+    if (e.button === 0 && !cells[i].open && !cells[i].flag && state !== "won" && state !== "lost") b.classList.add("press");
+    return;
+  }
+  pressIdx = i; longDone = false; startXY = [e.clientX, e.clientY];
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    longDone = true;
+    if (cells[i].open) chord(i);
+    else if (flagMode) dig(i);
+    else toggleFlag(i);
+  }, LONG_MS);
+});
+boardEl.addEventListener("pointermove", e => {
+  if (startXY && Math.hypot(e.clientX - startXY[0], e.clientY - startXY[1]) > 12) { clearTimeout(pressTimer); pressIdx = -1; }
+});
+function endPress() { clearTimeout(pressTimer); startXY = null; boardEl.querySelectorAll(".press").forEach(b => b.classList.remove("press")); }
+boardEl.addEventListener("pointercancel", () => { endPress(); pressIdx = -1; });
+boardEl.addEventListener("pointerleave", endPress);
+boardEl.addEventListener("pointerup", e => {
+  const b = e.target.closest(".c");
+  endPress();
+  if (!b) return;
+  const i = +b.dataset.i;
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) dig(i);
+    return;
+  }
+  if (pressIdx !== i || longDone) { pressIdx = -1; return; }
+  pressIdx = -1;
+  if (flagMode && !cells[i].open) toggleFlag(i); else dig(i);
+});
+// Keyboard: Enter/Space digs, F flags, arrows move.
+boardEl.addEventListener("keydown", e => {
+  const b = e.target.closest(".c"); if (!b) return;
+  const i = +b.dataset.i, x = i % W, y = (i / W) | 0;
+  const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (mv) { e.preventDefault(); const nx = Math.min(W - 1, Math.max(0, x + mv[0])), ny = Math.min(H - 1, Math.max(0, y + mv[1])); el(ny * W + nx).focus(); return; }
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dig(i); }
+  else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFlag(i); }
+});
+
+$("flagMode").addEventListener("click", () => { flagMode = !flagMode; $("flagMode").setAttribute("aria-pressed", flagMode); });
+$("newBtn").addEventListener("click", () => newGame());
+$("againBtn").addEventListener("click", () => newGame());
+$("lookBtn").addEventListener("click", () => { $("msg").hidden = true; });
+document.querySelectorAll(".levels button").forEach(b => b.addEventListener("click", () => newGame(b.dataset.lv)));
+
+// Refit on resize. If the screen turns and Expert would read better the other way, and no mine is down yet, re-lay it.
+let rz;
+addEventListener("resize", () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => {
+    const L = LEVELS[lv], r = stage.getBoundingClientRect();
+    const want = L.w > L.h && r.height > r.width * 1.15;
+    if (want !== rotated && state === "ready") newGame(); else fit();
+  }, 120);
+});
+
+newGame();
+</script>
+</body>
+</html>

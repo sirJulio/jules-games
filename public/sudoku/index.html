@@ -31,7 +31,16 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-highlight-color:transparent;
   padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.wrap{max-width:540px;margin:0 auto;display:grid;gap:12px}
+.wrap{max-width:540px;margin:0 auto;display:grid;gap:10px}
+/* The board is sized by fitBoard() so the whole game fits the window without scrolling. */
+.boardwrap{width:var(--boardSize,100%);justify-self:center}
+/* Wide, short windows (phones on their side, laptops): board on the left, everything else beside it. */
+.wrap.side{max-width:1100px;grid-template-columns:auto minmax(250px,400px);column-gap:20px;align-content:start;
+  grid-template-areas:"board header" "board tools" "board ac" "board pad" "board foot";grid-template-rows:auto auto auto auto 1fr;justify-content:center}
+.wrap.side > header{grid-area:header}.wrap.side > .boardwrap{grid-area:board;align-self:start}
+.wrap.side > .tools{grid-area:tools}.wrap.side > .autocomplete{grid-area:ac}.wrap.side > .pad{grid-area:pad}.wrap.side > .foot{grid-area:foot;align-self:end}
+.wrap.side .pad{grid-template-columns:repeat(5,1fr)}
+@media (max-height:440px){.wrap.side h1{display:none}.wrap.side .tools button{padding:4px 2px}.wrap.side .pad button{padding:4px 0 2px;font-size:1.15rem}.wrap.side{row-gap:6px}.wrap.side .foot button{padding:2px 8px}}
 header{display:grid;gap:4px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
 .top > div{display:flex;align-items:center;gap:2px}
@@ -104,6 +113,8 @@ button:disabled{opacity:.4;cursor:default}
 .notesmode .pad button{color:var(--note)}
 .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 .foot .hintline{color:var(--muted);font-size:.8rem;margin:0}
+@media (max-height:760px){.wrap{gap:7px}h1{font-size:1.5rem}.tools button{padding:5px 4px}.pad button{padding:7px 0 4px}.foot .hintline{display:none}body{padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}}
+@media (max-height:560px){.tools button svg{width:18px;height:18px}header .status{font-size:.8rem}}
 
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:20px;width:min(420px,calc(100vw - 32px));box-shadow:0 18px 48px rgba(0,0,0,.28)}
 dialog::backdrop{background:rgba(10,14,12,.45)}
@@ -316,6 +327,34 @@ $('resetColours').onclick = () => {
   store.set(OPT_KEY, opts); applyLook(); buildLookUI();
 };
 applyLook();
+
+// ---------- Fit to the window: the board takes whatever height is left after the header, tools, number pad
+// and footer, so everything is on screen at once (phones, tablets and desktops; portrait or landscape).
+function fitBoard() {
+  const wrap = $('app'), bw = document.querySelector('.boardwrap');
+  if (!wrap || !bw) return;
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  const vw = document.documentElement.clientWidth;
+  const cs = getComputedStyle(document.body);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const side = vw / vh >= 1.25 && vh < 820;
+  wrap.classList.toggle('side', side);
+  let size;
+  if (side) {
+    size = Math.min(vh - padY - 2, vw - padX - 20 - 250, 820);
+  } else {
+    const gap = parseFloat(getComputedStyle(wrap).rowGap) || 0;
+    const kids = [...wrap.children].filter(el => !el.hidden && getComputedStyle(el).display !== 'none');
+    let others = gap * (kids.length - 1);
+    for (const el of kids) if (el !== bw) others += el.getBoundingClientRect().height;
+    size = Math.min(wrap.clientWidth, vh - padY - others - 2);
+  }
+  document.documentElement.style.setProperty('--boardSize', Math.max(200, Math.floor(size)) + 'px');
+}
+addEventListener('resize', fitBoard);
+window.visualViewport?.addEventListener('resize', fitBoard);
+document.fonts?.ready.then(fitBoard);
 
 // ---------- Board elements
 const board = $('board'), pad = $('pad');
@@ -617,6 +656,7 @@ function render() {
   document.body.classList.toggle('notesmode', notesMode);
   if (!G.done) board.classList.remove('done');
   $('autoCompleteBtn').hidden = !canAutoComplete();
+  fitBoard();
   updateTimer();
 }
 function fmt(s) {
@@ -832,6 +872,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Start: a shared link, else the saved game, else today's puzzle
+fitBoard();
 (function start() {
   const q = new URLSearchParams(location.search);
   if (q.get('p') && loadShared(q.get('p'), q.get('d'))) { history.replaceState(null, '', location.pathname); return; }
