@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solitaire · jdunne.au</title>
+<meta name="description" content="Classic Klondike solitaire in the browser. Draw one or three, drag or tap to move, unlimited undo.">
+<meta name="theme-color" content="#2b5a46">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: the whole page is the table. A thin header, the card area (sized in JS to fill what is left), and a button bar.
+   Nothing scrolls: the page is fixed to the window and the cards shrink and fan tighter to fit. */
+:root{
+  --felt:#2b5a46; --feltDark:#1f4635; --ink:#f4f1e8; --muted:#b9cdbf; --slot:rgba(255,255,255,.22);
+  --panel:#ffffff; --fg:#1d2420; --mutedP:#5d6a62; --line:#d5dbd6; --accent:#2f5d4a; --onAccent:#fff;
+  --cardFace:#fffdf7; --cardEdge:#cfc8b8; --red:#c0392b; --black:#1d2420; --diamond:var(--red); --club:var(--black);
+  --back1:#8a2e2a; --back2:#b5473f; --gold:#f5cf5a;
+  --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+}
+:root[data-back="blue"]{--back1:#1f4f7a; --back2:#3a75a8}
+:root[data-back="green"]{--back1:#1f5a3c; --back2:#3f8a5f}
+:root[data-back="purple"]{--back1:#4b2c6e; --back2:#7651a0}
+:root.four{--diamond:#1f6fb2; --club:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--felt:#183528; --feltDark:#10261c; --slot:rgba(255,255,255,.16);
+  --panel:#1e2421; --fg:#e7ece8; --mutedP:#9aa79f; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311; --cardFace:#f3efe4; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--feltDark));color:var(--ink);font:15px/1.4 var(--body);
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "board" "bar";
+  padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+  gap:6px;max-width:1200px;margin:0 auto}
+header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:0 4px}
+.title{display:flex;align-items:baseline;gap:12px;min-width:0}
+.back{color:var(--muted);text-decoration:none;font-size:.85rem;white-space:nowrap}.back:hover{color:var(--ink)}
+h1{font-family:var(--display);font-size:1.45rem;margin:0;line-height:1.1;font-weight:600}
+.status{display:flex;gap:12px;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.status b{color:var(--ink);font-weight:600}
+#board{grid-area:board;position:relative;min-height:0;min-width:0;touch-action:none}
+.bar{grid-area:bar;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px;width:100%;justify-self:center}
+.bar button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:var(--ink);display:grid;justify-items:center;gap:1px;padding:6px 4px;font-size:.75rem}
+.bar button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bar button:hover{background:rgba(255,255,255,.18)}
+.bar button.go{background:var(--gold);color:#3a2a00;border-color:var(--gold);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(245,207,90,.35)}}
+/* Short, wide windows (phones on their side): buttons move up beside the header. */
+@media (orientation:landscape) and (max-height:540px){
+  .app{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head bar" "board board";gap:4px;
+    padding-top:max(4px,env(safe-area-inset-top,0px));padding-bottom:max(4px,env(safe-area-inset-bottom,0px))}
+  h1{font-size:1.1rem}
+  .bar{display:flex;gap:4px}
+  .bar button{grid-auto-flow:column;align-items:center;gap:5px;padding:4px 10px;font-size:.8rem}
+  .bar button svg{width:16px;height:16px}
+}
+@media (max-width:420px){h1{display:none}.status{gap:10px}}
+
+button{font:600 .95rem var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+button.ghost{background:transparent;border-color:transparent;color:var(--mutedP)}
+
+/* Slots: the empty places where piles sit */
+.slot{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.09);border:2px solid var(--slot);
+  display:grid;place-items:center;color:var(--slot);font:700 calc(var(--cw)*.42) var(--display)}
+.slot.stock{cursor:pointer}
+.slot svg{width:45%;height:45%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.slot.empty svg{opacity:.35}
+.slot.hint{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(245,207,90,.6)}
+
+/* Cards. Every card is placed with transform, so moves slide into place. */
+.card{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.09);font-size:calc(var(--cw)*.3);
+  transition:transform .2s ease;will-change:transform;cursor:default}
+.card.up{cursor:grab}
+.card.drag{transition:none;cursor:grabbing}
+.card.drag .face{box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.face,.cb{position:absolute;inset:0;border-radius:inherit}
+.face{background:var(--cardFace);border:1px solid var(--cardEdge);box-shadow:0 1px 2px rgba(0,0,0,.25);color:var(--black);display:none;overflow:hidden}
+.card.up .face{display:block}.card.up .cb{display:none}
+.card.r .face{color:var(--red)}.card.sd .face{color:var(--diamond)}.card.sc .face{color:var(--club)}
+.cb{border:calc(var(--cw)*.05) solid #fbf6ea;box-shadow:0 1px 2px rgba(0,0,0,.3);
+  background:
+    radial-gradient(circle at 50% 50%,var(--back2) 0 18%,transparent 19%),
+    repeating-linear-gradient(45deg,transparent 0 6px,rgba(255,255,255,.16) 6px 7px),
+    repeating-linear-gradient(-45deg,transparent 0 6px,rgba(255,255,255,.16) 6px 7px),
+    var(--back1)}
+.cb::after{content:"";position:absolute;inset:8%;border:1px solid rgba(255,255,255,.35);border-radius:calc(var(--cw)*.05)}
+.ci{position:absolute;left:6%;top:3%;display:flex;align-items:center;gap:.06em;font-weight:700;line-height:1.05;letter-spacing:-.04em}
+.ci b{font-size:1em}
+.ci svg{width:.72em;height:.72em}
+.ci.br{left:auto;top:auto;right:6%;bottom:3%;transform:rotate(180deg);font-size:.62em}
+.small .ci.br{display:none}
+.small .mid{bottom:8%}
+.mid{position:absolute;left:14%;right:14%;top:32%;bottom:16%;display:grid;place-items:center}
+.mid svg{width:78%;height:78%}
+.ace .mid svg{width:92%;height:92%}
+.court .mid{border:max(1px,calc(var(--cw)*.025)) solid currentColor;border-radius:calc(var(--cw)*.06);
+  background:repeating-linear-gradient(135deg,transparent 0 4px,color-mix(in srgb,currentColor 9%,transparent) 4px 5px);
+  grid-template-rows:auto auto;align-content:center;gap:2%}
+.court .mid i{font:700 1.5em/1 var(--display);font-style:normal}
+.court .mid svg{width:auto;height:.95em}
+.small .court .mid{border-width:1px}
+.sym{fill:currentColor}
+.card.hint .face{box-shadow:0 0 0 3px var(--gold),0 0 16px rgba(245,207,90,.7)}
+.card.shake > *{animation:shake .32s}
+@keyframes shake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.card.flip .face{animation:flip .22s ease-out}
+@keyframes flip{from{transform:scaleX(0)}}
+.card.fly{transition:transform 1.3s cubic-bezier(.2,.6,.4,1),opacity 1.3s;opacity:0}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card.flip .face,.card.shake > *,.bar button.go{animation:none}}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:20px;width:min(420px,calc(100vw - 32px));
+  max-height:calc(100dvh - 24px);overflow-y:auto;box-shadow:0 18px 48px rgba(0,0,0,.35);-webkit-user-select:text;user-select:text}
+dialog::backdrop{background:rgba(10,14,12,.5)}
+dialog h2{font-family:var(--display);margin:0 0 12px;font-size:1.4rem}
+dialog p{margin:0 0 12px;color:var(--mutedP)}
+.sub{font:600 .78rem var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--mutedP);margin:14px 0 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button[aria-checked="true"],.backs button[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.seg button span{display:block;font-weight:400;font-size:.78rem;color:var(--mutedP)}
+.backs{display:flex;gap:8px}
+.backs button{width:44px;height:60px;padding:0;border-radius:6px;border:2px solid var(--line)}
+.setting{display:flex;align-items:center;gap:10px;padding:8px 0}
+.setting input{width:20px;height:20px;accent-color:var(--accent)}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-variant-numeric:tabular-nums}
+.stats dt{color:var(--mutedP)}.stats dd{margin:0;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.toast{width:max-content;max-width:calc(100vw - 32px);text-align:center;position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  background:rgba(10,14,12,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:.9rem;z-index:2000;pointer-events:none}
+</style>
+</head>
+<body>
+<!-- Suit shapes, drawn for this site -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="s0" viewBox="0 0 100 100"><path class="sym" d="M50 4C38 22 8 38 8 60c0 14 11 24 24 24 7 0 13-3 16-8-1 9-5 15-12 20h28c-7-5-11-11-12-20 3 5 9 8 16 8 13 0 24-10 24-24C92 38 62 22 50 4z"/></symbol>
+  <symbol id="s1" viewBox="0 0 100 100"><path class="sym" d="M50 92C22 70 5 52 5 31 5 16 16 6 29 6c10 0 17 6 21 14 4-8 11-14 21-14 13 0 24 10 24 25 0 21-17 39-45 61z"/></symbol>
+  <symbol id="s2" viewBox="0 0 100 100"><path class="sym" d="M50 3C40 20 27 36 13 50c14 14 27 30 37 47 10-17 23-33 37-47C73 36 60 20 50 3z"/></symbol>
+  <symbol id="s3" viewBox="0 0 100 100"><g class="sym"><circle cx="50" cy="28" r="20"/><circle cx="27" cy="60" r="20"/><circle cx="73" cy="60" r="20"/><circle cx="50" cy="55" r="12"/><path d="M46 58c0 16-4 28-12 38h32c-8-10-12-22-12-38z"/></g></symbol>
+</svg>
+
+<div class="app">
+  <header>
+    <div class="title"><a class="back" href="/">← Games</a><h1>Solitaire</h1></div>
+    <div class="status" aria-live="polite">
+      <span id="modeLabel">Draw 1</span>
+      <span>Time <b id="timer">0:00</b></span>
+      <span>Moves <b id="moves">0</b></span>
+    </div>
+  </header>
+
+  <div id="board" aria-label="Solitaire table"></div>
+
+  <div class="bar">
+    <button id="undoBtn" type="button" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+    <button id="hintBtn" type="button" title="Show a move (H)"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
+    <button id="autoBtn" type="button" title="Put every card on the foundations" hidden><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>Finish</button>
+    <button id="newBtn" type="button" title="New game (N)"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V7"/></svg>New game</button>
+    <button id="settingsBtn" type="button" title="Settings and stats"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </div>
+</div>
+
+<dialog id="newDlg">
+  <h2>New game</h2>
+  <div class="seg" role="radiogroup" aria-label="Cards to turn over">
+    <button type="button" data-draw="1" role="radio">Draw 1<span>Turn one card at a time</span></button>
+    <button type="button" data-draw="3" role="radio">Draw 3<span>Harder: three at a time</span></button>
+  </div>
+  <div class="row">
+    <button type="button" class="ghost" data-close>Cancel</button>
+    <button type="button" id="restartBtn">Restart this deal</button>
+    <button type="button" class="primary" id="dealBtn">Deal</button>
+  </div>
+</dialog>
+
+<dialog id="settingsDlg">
+  <h2>Settings</h2>
+  <h3 class="sub">Card backs</h3>
+  <div class="backs" id="backs" role="radiogroup" aria-label="Card back colour"></div>
+  <h3 class="sub">Playing</h3>
+  <label class="setting"><input type="checkbox" id="optFour"> Four-colour suits (blue diamonds, green clubs)</label>
+  <label class="setting"><input type="checkbox" id="optAuto" checked> Tap a card to move it where it fits</label>
+  <h3 class="sub">Your games on this device</h3>
+  <dl class="stats" id="statsList"></dl>
+  <div class="row"><button type="button" class="ghost" id="shareBtn">Copy a link to this deal</button><button type="button" class="primary" data-close>Done</button></div>
+</dialog>
+
+<dialog id="winDlg">
+  <h2>Solved!</h2>
+  <p id="winText"></p>
+  <dl class="stats" id="winStats"></dl>
+  <div class="row"><button type="button" class="ghost" id="winShare">Send this deal to a friend</button><button type="button" class="primary" id="winNew">New game</button></div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SAVE_KEY = 'solitaire.game.v1', STATS_KEY = 'solitaire.stats.v1', OPT_KEY = 'solitaire.opts.v1';
+const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const SUIT_NAME = ['spades', 'hearts', 'diamonds', 'clubs'];
+const RANK_NAME = ['', 'Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Jack', 'Queen', 'King'];
+const isRed = s => s === 1 || s === 2;
+const boardEl = $('board');
+
+// ---------- Options and stats (kept on this device)
+const opts = Object.assign({ draw: 1, back: 'red', four: false, tap: true }, load(OPT_KEY));
+function load(k) { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } }
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function applyOpts() {
+  document.documentElement.dataset.back = opts.back;
+  document.documentElement.classList.toggle('four', !!opts.four);
+  store(OPT_KEY, opts);
+}
+const blankStats = () => ({ played: 0, won: 0, best: 0, fewest: 0, streak: 0, bestStreak: 0 });
+const stats = Object.assign({ d1: blankStats(), d3: blankStats() }, load(STATS_KEY));
+
+// ---------- Dealing. Deals are numbered, so the same number always gives the same cards (for sharing).
+function rng(seed) {
+  return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function newDeal(num, draw) {
+  const r = rng(num), deck = [];
+  for (let s = 0; s < 4; s++) for (let v = 1; v <= 13; v++) deck.push({ id: s * 13 + v - 1, s, v, up: false });
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const tab = [[], [], [], [], [], [], []];
+  for (let row = 0; row < 7; row++) for (let c = row; c < 7; c++) tab[c].push(deck.pop());
+  tab.forEach(col => col[col.length - 1].up = true);
+  return { num, draw, stock: deck, waste: [], found: [[], [], [], []], tab, moves: 0, secs: 0, started: false, done: false };
+}
+const randomDealNo = () => 1 + Math.floor(Math.random() * 999999);
+
+let G = null;              // the game in play
+let undoStack = [];
+let busy = false;          // true while Finish is running or the win animation plays
+
+// Piles are named: 'k' stock, 'w' waste, 'f0'..'f3' foundations, 't0'..'t6' tableau columns
+function pile(key) {
+  if (key === 'k') return G.stock;
+  if (key === 'w') return G.waste;
+  return key[0] === 'f' ? G.found[+key[1]] : G.tab[+key[1]];
+}
+const ALL = ['k', 'w', 'f0', 'f1', 'f2', 'f3', 't0', 't1', 't2', 't3', 't4', 't5', 't6'];
+function where(id) {
+  for (const k of ALL) { const p = pile(k), i = p.findIndex(c => c.id === id); if (i >= 0) return { key: k, idx: i }; }
+  return null;
+}
+const topOf = p => p[p.length - 1];
+function fitsFound(card, fi) {
+  const p = G.found[fi], t = topOf(p);
+  return t ? t.s === card.s && card.v === t.v + 1 : card.v === 1;
+}
+function fitsTab(card, ti) {
+  const t = topOf(G.tab[ti]);
+  return t ? t.up && isRed(t.s) !== isRed(card.s) && t.v === card.v + 1 : card.v === 13;
+}
+function canPick(key, idx) {
+  const p = pile(key), c = p[idx];
+  if (!c || !c.up || key === 'k') return false;
+  if (key[0] === 't') return true;
+  return idx === p.length - 1;
+}
+function fits(key, idx, toKey) {
+  const p = pile(key), c = p[idx], n = p.length - idx;
+  if (toKey === key) return false;
+  if (toKey[0] === 'f') return n === 1 && fitsFound(c, +toKey[1]);
+  if (toKey[0] === 't') return fitsTab(c, +toKey[1]);
+  return false;
+}
+
+// ---------- Changing the game
+function snapshot() { undoStack.push(JSON.stringify(G)); if (undoStack.length > 500) undoStack.shift(); }
+function begin() { if (!G.started) { G.started = true; statFor().played++; store(STATS_KEY, stats); } }
+let flipped = new Set(), moved = new Set();
+function moveCards(key, idx, toKey, noUndo) {
+  if (!noUndo) snapshot();
+  begin();
+  const from = pile(key), cards = from.splice(idx);
+  pile(toKey).push(...cards);
+  cards.forEach(c => moved.add(c.id));
+  const t = topOf(from);
+  if (key[0] === 't' && t && !t.up) { t.up = true; flipped.add(t.id); }
+  G.moves++;
+  after();
+}
+function drawStock(noUndo) {
+  if (!G.stock.length && !G.waste.length) return false;
+  if (!noUndo) snapshot();
+  begin();
+  if (G.stock.length) {
+    for (let i = 0; i < G.draw && G.stock.length; i++) { const c = G.stock.pop(); c.up = true; G.waste.push(c); moved.add(c.id); flipped.add(c.id); }
+  } else {
+    while (G.waste.length) { const c = G.waste.pop(); c.up = false; G.stock.push(c); moved.add(c.id); }
+  }
+  G.moves++;
+  after();
+  return true;
+}
+function undo() {
+  if (busy || !undoStack.length) return;
+  G = JSON.parse(undoStack.pop());
+  G.moves++;            // undoing still counts as a move, as in most solitaire games
+  after(true);
+}
+function after(isUndo) {
+  clearHint();
+  save();
+  render();
+  if (!isUndo && !G.done && G.found.every(f => f.length === 13)) win();
+}
+function save() { store(SAVE_KEY, G); }
+
+// ---------- Tap to move: foundation first, then a column with cards, then an empty column
+function tapMove(key, idx) {
+  const p = pile(key), c = p[idx];
+  if (idx === p.length - 1 && key[0] !== 'f') {
+    for (let f = 0; f < 4; f++) if (fitsFound(c, f)) return moveCards(key, idx, 'f' + f);
+  }
+  let empty = null;
+  for (let t = 0; t < 7; t++) {
+    const tk = 't' + t;
+    if (tk === key || !fitsTab(c, t)) continue;
+    if (G.tab[t].length) return moveCards(key, idx, tk);
+    if (!(key[0] === 't' && idx === 0)) empty ??= tk;   // moving a king from one empty column to another does nothing
+  }
+  if (empty) return moveCards(key, idx, empty);
+  shake(p.slice(idx));
+}
+function shake(cards) {
+  for (const c of cards) { const el = els[c.id]; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+}
+
+// ---------- Hints: the most useful move we can see
+function findMove() {
+  const sources = [];
+  if (G.waste.length) sources.push({ key: 'w', idx: G.waste.length - 1 });
+  for (let t = 0; t < 7; t++) if (G.tab[t].length) sources.push({ key: 't' + t, idx: G.tab[t].length - 1 });
+  for (const s of sources) for (let f = 0; f < 4; f++) {
+    if (fitsFound(pile(s.key)[s.idx], f)) return { ...s, to: 'f' + f };
+  }
+  for (let t = 0; t < 7; t++) {                 // uncover a face-down card, or free a column for a king
+    const col = G.tab[t], first = col.findIndex(c => c.up);
+    if (first < 0) continue;
+    for (let u = 0; u < 7; u++) {
+      if (u === t || !fitsTab(col[first], u)) continue;
+      if (!G.tab[u].length && first === 0) continue;
+      return { key: 't' + t, idx: first, to: 't' + u };
+    }
+  }
+  if (G.waste.length) {
+    const i = G.waste.length - 1;
+    for (let u = 0; u < 7; u++) if (fitsTab(G.waste[i], u)) return { key: 'w', idx: i, to: 't' + u };
+  }
+  if (G.stock.length || G.waste.length) return { key: 'k' };
+  return null;
+}
+let hintTimer = 0;
+function clearHint() {
+  clearTimeout(hintTimer);
+  document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+}
+function hint() {
+  if (busy || G.done) return;
+  clearHint();
+  const m = findMove();
+  if (!m) return toast('No moves left. Undo, or start a new game.');
+  if (m.key === 'k') { (topOf(G.stock) ? els[topOf(G.stock).id] : slots.k).classList.add('hint'); toast(G.stock.length ? 'Turn over a card from the pile' : 'Turn the pile back over'); }
+  else {
+    pile(m.key).slice(m.idx).forEach(c => els[c.id].classList.add('hint'));
+    const t = topOf(pile(m.to));
+    (t ? els[t.id] : slots[m.to]).classList.add('hint');
+  }
+  hintTimer = setTimeout(clearHint, 1800);
+}
+
+// ---------- Finish: once every card is face up, play the rest to the foundations
+function canFinish() { return !G.done && G.tab.every(col => col.every(c => c.up)); }
+function finish() {
+  if (busy || !canFinish()) return;
+  snapshot();
+  busy = true;
+  let idle = 0;
+  const step = () => {
+    if (G.done) return;
+    const srcs = [];
+    if (G.waste.length) srcs.push('w');
+    for (let t = 0; t < 7; t++) if (G.tab[t].length) srcs.push('t' + t);
+    // lowest card first, so the foundations rise evenly
+    let best = null;
+    for (const k of srcs) {
+      const c = topOf(pile(k));
+      for (let f = 0; f < 4; f++) if (fitsFound(c, f) && (!best || c.v < best.v)) best = { k, f, v: c.v };
+    }
+    if (best) { idle = 0; moveCards(best.k, pile(best.k).length - 1, 'f' + best.f, true); }
+    else if (idle++ < 60 && drawStock(true)) {}
+    else { busy = false; toast('No more moves to play'); return; }
+    setTimeout(step, 75);
+  };
+  step();
+}
+
+// ---------- Winning
+function statFor() { return stats['d' + G.draw]; }
+function win() {
+  G.done = true; save();
+  const st = statFor();
+  st.won++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
+  const newBest = !st.best || G.secs < st.best;
+  if (newBest) st.best = G.secs;
+  if (!st.fewest || G.moves < st.fewest) st.fewest = G.moves;
+  store(STATS_KEY, stats);
+  undoStack = [];
+  render();
+  busy = true;
+  // Cards leap off the foundations, then the summary appears
+  const W = boardEl.clientWidth, H = boardEl.clientHeight;
+  const order = [];
+  for (let v = 13; v >= 1; v--) for (let f = 0; f < 4; f++) order.push(G.found[f][v - 1]);
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (!reduce) order.forEach((c, i) => setTimeout(() => {
+    const el = els[c.id];
+    el.classList.add('fly');
+    el.style.transitionDelay = '0s';
+    const x = (Math.random() * 1.6 - .3) * W, y = H + 80 + Math.random() * 200, r = Math.random() * 720 - 360;
+    el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg)`;
+  }, i * 35));
+  setTimeout(() => {
+    busy = false;
+    $('winText').textContent = `${newBest ? 'A new best time! ' : ''}Deal ${G.num}, draw ${G.draw}.`;
+    $('winStats').innerHTML = dl([['Time', fmt(G.secs)], ['Moves', G.moves], ['Best time', fmt(st.best)], ['Games won', `${st.won} of ${st.played}`], ['Winning streak', st.streak]]);
+    $('winDlg').showModal();
+  }, reduce ? 300 : order.length * 35 + 900);
+}
+function dl(rows) { return rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+
+// ---------- Drawing the table
+const els = [], slots = {};
+function cardHTML(c) {
+  const sym = `<svg><use href="#s${c.s}"/></svg>`, r = RANK[c.v];
+  let mid = sym;
+  if (c.v > 10) mid = `<i>${r}</i>${sym}`;
+  return `<div class="face"><span class="ci"><b>${r}</b>${sym}</span><span class="ci br"><b>${r}</b>${sym}</span><div class="mid">${mid}</div></div><div class="cb"></div>`;
+}
+function build() {
+  const stockIcon = '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>';
+  for (const k of ALL) {
+    const s = document.createElement('div');
+    s.className = 'slot' + (k === 'k' ? ' stock' : '');
+    s.dataset.key = k;
+    if (k === 'k') s.innerHTML = stockIcon;
+    else if (k[0] === 'f') s.textContent = 'A';
+    boardEl.appendChild(s); slots[k] = s;
+  }
+  for (let id = 0; id < 52; id++) {
+    const c = { id, s: Math.floor(id / 13), v: id % 13 + 1 };
+    const el = document.createElement('div');
+    el.className = 'card' + (isRed(c.s) ? ' r' : '') + (c.s === 2 ? ' sd' : c.s === 3 ? ' sc' : '') + (c.v === 1 ? ' ace' : c.v > 10 ? ' court' : '');
+    el.dataset.id = id;
+    el.innerHTML = cardHTML(c);
+    boardEl.appendChild(el); els[id] = el;
+  }
+}
+
+// Geometry: card size and where every pile sits. Worked out from the board's size each time.
+let L = null;
+function layout() {
+  const W = boardEl.clientWidth, H = boardEl.clientHeight;
+  if (!W || !H) return;
+  const side = W / H > 1.7;            // wide and short: stock on the left, foundations on the right, columns get the full height
+  let cw;
+  const pos = {};
+  if (!side) {
+    cw = Math.min(W / 7.84, H / (1.4 * 3.3), 132);
+    const g = cw * .12, x0 = (W - 7 * cw - 6 * g) / 2, y0 = 2, col = i => x0 + i * (cw + g);
+    const ch = cw * 1.4;
+    pos.k = [col(0), y0]; pos.w = [col(1), y0];
+    for (let f = 0; f < 4; f++) pos['f' + f] = [col(3 + f), y0];
+    for (let t = 0; t < 7; t++) pos['t' + t] = [col(t), y0 + ch + Math.max(8, g * 1.3)];
+    L = { side, cw, ch, g, pos, fan: [cw * .27, 0] };
+  } else {
+    cw = Math.min(W / 11.6, H / (1.4 * 2.25), 132);
+    const g = cw * .12, ch = cw * 1.4, total = 10 * cw + 11 * g, x0 = (W - total) / 2, y0 = 2;
+    pos.k = [x0, y0]; pos.w = [x0, y0 + ch + g];
+    for (let t = 0; t < 7; t++) pos['t' + t] = [x0 + cw + 2 * g + t * (cw + g), y0];
+    const xf = x0 + 8 * (cw + g) + 2 * g;
+    pos.f0 = [xf, y0]; pos.f1 = [xf + cw + g, y0]; pos.f2 = [xf, y0 + ch + g]; pos.f3 = [xf + cw + g, y0 + ch + g];
+    L = { side, cw, ch, g, pos, fan: [0, Math.min(ch * .2, (H - pos.w[1] - ch) / 2)] };
+  }
+  L.H = H;
+  const root = document.documentElement.style;
+  root.setProperty('--cw', L.cw + 'px'); root.setProperty('--ch', L.ch + 'px');
+  boardEl.classList.toggle('small', L.cw < 64);
+  for (const k of ALL) slots[k].style.transform = `translate(${pos[k][0]}px,${pos[k][1]}px)`;
+}
+// How far apart cards sit in a column: as roomy as possible, squeezed to fit the height that's there
+function colOffsets(col) {
+  const { cw, ch, H } = L, y = L.pos.t0[1];
+  const avail = H - y - ch - 2;
+  let down = cw * .14, up = cw * .4;
+  const nd = col.slice(0, -1).filter(c => !c.up).length, nu = Math.max(0, col.length - 1 - nd);
+  if (nd * down + nu * up > avail) {
+    down = Math.min(down, Math.max(cw * .06, (avail - nu * cw * .24) / Math.max(1, nd)));
+    if (nu) up = Math.max(cw * .16, (avail - nd * down) / nu);
+  }
+  const out = []; let acc = 0;
+  col.forEach((c, i) => { out.push(acc); acc += c.up ? up : down; });
+  return out;
+}
+let cardPos = [];
+function render() {
+  if (!L) layout();
+  if (!L) return;
+  cardPos = [];
+  const place = (c, x, y, z) => {
+    const el = els[c.id];
+    el.classList.toggle('up', c.up);
+    if (!el.classList.contains('fly')) el.style.transform = `translate(${x}px,${y}px)`;
+    el.style.zIndex = z + (moved.has(c.id) ? 500 : 0);
+    cardPos[c.id] = [x, y];
+    if (flipped.has(c.id)) { el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); }
+  };
+  G.stock.forEach((c, i) => place(c, L.pos.k[0], L.pos.k[1], 1 + i));
+  const wn = G.waste.length, shown = G.draw === 3 ? 3 : 1;
+  G.waste.forEach((c, i) => {
+    const j = Math.max(0, i - (wn - shown));
+    place(c, L.pos.w[0] + j * L.fan[0], L.pos.w[1] + j * L.fan[1], 100 + i);
+  });
+  G.found.forEach((f, fi) => f.forEach((c, i) => place(c, L.pos['f' + fi][0], L.pos['f' + fi][1], 200 + i)));
+  G.tab.forEach((col, t) => { const off = colOffsets(col); col.forEach((c, i) => place(c, L.pos['t' + t][0], L.pos['t' + t][1] + off[i], 300 + i)); });
+  slots.k.classList.toggle('empty', !G.waste.length);
+  if (moved.size) { const m = moved; moved = new Set(); setTimeout(() => m.forEach(id => { if (els[id].style.zIndex > 500) els[id].style.zIndex -= 500; }), 220); }
+  flipped.clear();
+  $('moves').textContent = G.moves;
+  $('modeLabel').textContent = 'Draw ' + G.draw;
+  $('undoBtn').disabled = !undoStack.length || G.done;
+  const fin = canFinish() && !busy;
+  $('autoBtn').hidden = !fin; $('autoBtn').classList.toggle('go', fin);
+  $('hintBtn').hidden = fin;
+  updateTimer();
+}
+
+// ---------- Dragging and tapping (mouse, touch and pen all go through pointer events)
+let drag = null;
+boardEl.addEventListener('pointerdown', e => {
+  if (busy || G.done || e.button > 0 || drag) return;
+  const cardEl = e.target.closest('.card'), slotEl = e.target.closest('.slot');
+  if (cardEl) {
+    const id = +cardEl.dataset.id, at = where(id);
+    if (!at) return;
+    if (at.key === 'k') { drag = { stock: true }; return; }
+    if (!canPick(at.key, at.idx)) return;
+    const cards = pile(at.key).slice(at.idx);
+    drag = { ...at, cards, x: e.clientX, y: e.clientY, moving: false, pid: e.pointerId };
+    try { cardEl.setPointerCapture(e.pointerId); } catch {}
+  } else if (slotEl && slotEl.dataset.key === 'k') drag = { stock: true };
+});
+boardEl.addEventListener('pointermove', e => {
+  if (!drag || drag.stock || e.pointerId !== drag.pid) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moving && Math.hypot(dx, dy) < 6) return;
+  if (!drag.moving) { drag.moving = true; clearHint(); drag.cards.forEach((c, i) => { els[c.id].classList.add('drag'); els[c.id].style.zIndex = 1000 + i; }); }
+  drag.dx = dx; drag.dy = dy;
+  for (const c of drag.cards) { const [x, y] = cardPos[c.id]; els[c.id].style.transform = `translate(${x + dx}px,${y + dy}px)`; }
+});
+function endDrag(e, cancelled) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.stock) { if (!cancelled) { clearHint(); drawStock(); } return; }
+  d.cards.forEach(c => els[c.id].classList.remove('drag'));
+  if (!d.moving) { if (!cancelled && opts.tap) tapMove(d.key, d.idx); else render(); return; }
+  if (!cancelled) {
+    // Drop where the dragged card overlaps a pile the most
+    const [cx, cy] = cardPos[d.cards[0].id], x = cx + d.dx, y = cy + d.dy;
+    let best = null, bestA = 0;
+    for (const k of ALL) {
+      if (k === 'k' || k === 'w' || !fits(d.key, d.idx, k)) continue;
+      const [px, py] = L.pos[k]; let h = L.ch;
+      if (k[0] === 't' && G.tab[+k[1]].length) { const off = colOffsets(G.tab[+k[1]]); h = off[off.length - 1] + L.ch * 1.4; }
+      const ox = Math.min(x + L.cw, px + L.cw) - Math.max(x, px), oy = Math.min(y + L.ch, py + h) - Math.max(y, py);
+      const a = ox > 0 && oy > 0 ? ox * oy : 0;
+      if (a > bestA) { bestA = a; best = k; }
+    }
+    if (best) return moveCards(d.key, d.idx, best);
+  }
+  render();
+}
+boardEl.addEventListener('pointerup', e => endDrag(e, false));
+boardEl.addEventListener('pointercancel', e => endDrag(e, true));
+boardEl.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- Clock
+let tick = 0;
+function fmt(s) { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; }
+function updateTimer() { $('timer').textContent = fmt(G.secs); }
+setInterval(() => {
+  if (!G || !G.started || G.done || document.hidden || document.querySelector('dialog[open]')) return;
+  G.secs++; updateTimer();
+  if (++tick % 5 === 0) save();
+}, 1000);
+
+// ---------- Starting games
+function startGame(num, draw) {
+  if (G && G.started && !G.done) { statFor().streak = 0; store(STATS_KEY, stats); }
+  boardEl.querySelectorAll('.card').forEach(el => { el.classList.remove('fly', 'hint', 'drag'); el.style.transitionDelay = ''; el.style.transition = 'none'; });
+  G = newDeal(num, draw);
+  undoStack = []; moved.clear(); flipped.clear(); busy = false;
+  // gather every card on the stock first, then let them slide out to their places
+  for (const el of els) { el.style.transform = `translate(${L.pos.k[0]}px,${L.pos.k[1]}px)`; el.classList.remove('up'); }
+  void boardEl.offsetWidth;
+  els.forEach(el => el.style.transition = '');
+  G.tab.forEach((col, t) => col.forEach((c, i) => { els[c.id].style.transitionDelay = (t * .02 + i * .04) + 's'; }));
+  save(); render();
+  setTimeout(() => els.forEach(el => el.style.transitionDelay = ''), 800);
+}
+
+// ---------- Dialogs and buttons
+let chosenDraw = 1;
+function paintDraw() { document.querySelectorAll('[data-draw]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.draw === chosenDraw))); }
+document.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { chosenDraw = +b.dataset.draw; paintDraw(); });
+$('newBtn').onclick = () => { if (busy) return; chosenDraw = G.draw; paintDraw(); $('newDlg').showModal(); };
+$('dealBtn').onclick = () => { $('newDlg').close(); opts.draw = chosenDraw; applyOpts(); startGame(randomDealNo(), chosenDraw); };
+$('restartBtn').onclick = () => { $('newDlg').close(); startGame(G.num, chosenDraw); };
+$('undoBtn').onclick = undo;
+$('hintBtn').onclick = hint;
+$('autoBtn').onclick = finish;
+$('winNew').onclick = () => { $('winDlg').close(); startGame(randomDealNo(), G.draw); };
+const BACKS = { red: '#8a2e2a', blue: '#1f4f7a', green: '#1f5a3c', purple: '#4b2c6e' };
+$('backs').innerHTML = Object.entries(BACKS).map(([k, c]) => `<button type="button" role="radio" data-back="${k}" aria-label="${k}" style="background:repeating-linear-gradient(45deg,${c} 0 5px,color-mix(in srgb,${c} 75%,#fff) 5px 6px)"></button>`).join('');
+function paintSettings() {
+  document.querySelectorAll('#backs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.back === opts.back)));
+  $('optFour').checked = !!opts.four; $('optAuto').checked = opts.tap;
+  const row = (n, s) => [[`Draw ${n}: won`, `${s.won} of ${s.played}${s.played ? ` (${Math.round(100 * s.won / s.played)}%)` : ''}`],
+    [`Draw ${n}: best time`, s.best ? fmt(s.best) : '–'], [`Draw ${n}: best streak`, s.bestStreak]];
+  $('statsList').innerHTML = dl([...row(1, stats.d1), ...row(3, stats.d3)]);
+}
+$('backs').onclick = e => { const b = e.target.closest('button'); if (!b) return; opts.back = b.dataset.back; applyOpts(); paintSettings(); };
+$('optFour').onchange = e => { opts.four = e.target.checked; applyOpts(); };
+$('optAuto').onchange = e => { opts.tap = e.target.checked; applyOpts(); };
+$('settingsBtn').onclick = () => { paintSettings(); $('settingsDlg').showModal(); };
+async function share() {
+  const url = `${location.origin}${location.pathname}?deal=${G.num}&draw=${G.draw}`;
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Solitaire', text: `Try solitaire deal ${G.num}`, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch {}
+}
+$('shareBtn').onclick = share; $('winShare').onclick = share;
+for (const dlg of document.querySelectorAll('dialog')) {
+  dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+}
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || !G) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (e.key === 'u' || e.key === 'U') undo();
+  else if (e.key === 'h' || e.key === 'H') hint();
+  else if (e.key === ' ' || e.key === 'd' || e.key === 'D') { e.preventDefault(); if (!busy && !G.done) drawStock(); }
+  else if (e.key === 'n' || e.key === 'N') $('newBtn').click();
+});
+
+function refit() { layout(); if (G) render(); }
+addEventListener('resize', refit);
+window.visualViewport?.addEventListener('resize', refit);
+document.fonts?.ready.then(refit);
+new ResizeObserver(refit).observe(boardEl);
+
+// ---------- Start: a shared deal, else the saved game, else a fresh deal
+applyOpts();
+build();
+layout();
+(function start() {
+  const q = new URLSearchParams(location.search), n = parseInt(q.get('deal'), 10);
+  const saved = load(SAVE_KEY);
+  if (n > 0) {
+    history.replaceState(null, '', location.pathname);
+    const d = q.get('draw') === '3' ? 3 : 1;
+    if (!(saved && saved.num === n && saved.draw === d && !saved.done)) { G = saved; return startGame(n, d); }
+  }
+  if (saved && saved.tab && !saved.done) { G = saved; render(); return; }
+  G = null;
+  startGame(randomDealNo(), opts.draw);
+})();
+</script>
+</body>
+</html>
