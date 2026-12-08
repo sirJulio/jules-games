@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kris Kringle · games.jdunne.au</title>
+<meta name="description" content="Draw names for a Kris Kringle (Secret Santa). Share one link; everyone finds out who they're buying for.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Mountains+of+Christmas:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#efe4cf; --fg:#2a1d14; --muted:#6e5a47; --panel:#fffaf0; --line:#dcc8a6;
+  --red:#b3262d; --green:#1f5c3f; --gold:#c99a2e; --accent:#b3262d; --soft:#fbe9e3;
+  --wood1:#3b2414; --wood2:#2a180c; --wall:#173d2b;
+  --display:"Mountains of Christmas","Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#1d140e; --fg:#f3e9d8; --muted:#c3ad91; --panel:#2a1d15; --line:#4a3524; --red:#ef7b6e; --green:#7cc79d; --gold:#e8c063; --accent:#ef7b6e; --soft:#3a221c; --wall:#0e271b; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:
+    radial-gradient(ellipse at 50% 0,rgba(255,200,110,.22),transparent 55%),
+    radial-gradient(ellipse at 50% 120%,rgba(0,0,0,.35),transparent 60%),
+    repeating-linear-gradient(90deg,transparent 0 37px,rgba(0,0,0,.05) 37px 38px,transparent 38px 91px,rgba(255,255,255,.03) 91px 92px),
+    repeating-linear-gradient(180deg,#2a170b 0 3px,#6b4325 3px 8px,#8a5a33 8px 18px,#9c6a3e 18px 24px,#875631 24px 38px,#5e3a1f 38px 47px,#3a2211 47px 52px);
+    background-attachment:fixed;color:var(--fg);font:15px/1.5 var(--body);
+  padding:max(24px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(40px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:18px}
+a{color:var(--accent)}
+.home{color:var(--muted);text-decoration:none;font-size:.9rem}
+h1{font-family:var(--display);font-size:clamp(1.9rem,6vw,2.7rem);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.3rem;margin:0 0 8px}
+h3{font-size:1rem;margin:14px 0 6px}
+p{margin:0 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.panel.hl{border-color:var(--accent);background:var(--soft)}
+.panel.ok{border-color:var(--green)}
+label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+input,textarea,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){button.primary,.btn.primary{color:#1a1310}}
+button.link{border:none;background:none;padding:2px 4px;color:var(--accent);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.people{display:grid;gap:6px;margin:6px 0}
+.people .row input{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 12px;font-size:.88rem;display:inline-flex;gap:4px;align-items:center}
+.err{color:var(--red);font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr.mine td{background:var(--soft)}
+.red{letter-spacing:.12em;color:var(--muted)}
+.tick{color:var(--green);font-weight:700}
+.wish{white-space:pre-wrap;word-break:break-word}
+.big{font-family:var(--display);font-size:1.6rem;color:var(--accent)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:6px}
+.facts b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:320px;overflow:auto}
+.log li{font-size:.88rem;border-bottom:1px dashed var(--line);padding:4px 0}
+.log time{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+.qr{background:#fff;padding:10px;border-radius:8px;display:inline-block}
+.qr img{display:block;width:180px;height:180px;image-rendering:pixelated}
+.linkbox{font-family:ui-monospace,Menlo,monospace;font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;word-break:break-all}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:560px){.hide-sm{display:none}}
+/* ---------- Elf's workshop theme ---------- */
+.trim{position:fixed;left:0;right:0;pointer-events:none;z-index:1;height:14px;
+  background:linear-gradient(#0f3d25,#1f5c3f 30%,#1f5c3f 50%,#b3262d 50%,#c8333a 80%,#7d1a1f);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.trim.top{top:0}
+.trim.bottom{bottom:0;height:18px;background:linear-gradient(#7d1a1f,#c8333a 20%,#b3262d 50%,#1f5c3f 50%,#1f5c3f 75%,#0f3d25);box-shadow:0 -2px 6px rgba(0,0,0,.4)}
+body{padding-bottom:max(60px,env(safe-area-inset-bottom,0px))}
+.wrap{position:relative;z-index:1}
+.crumbs{justify-self:center;margin-top:62px;background:rgba(30,15,6,.72);color:#f3e2bf;border:1px solid #c99a2e;border-radius:999px;padding:4px 14px;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.crumbs a{color:#ffe9a8;text-decoration:none}.crumbs a:hover{text-decoration:underline}.crumbs span{opacity:.6}.crumbs b{font-weight:600}
+h1{margin-bottom:10px!important}
+.home:hover{color:#fff}
+.lights{position:fixed;top:0;left:0;right:0;height:70px;pointer-events:none;z-index:2}
+.lights svg{display:block}
+.bulb{animation:twinkle 2.4s ease-in-out infinite}
+.bulb:nth-child(3n){animation-delay:.8s}.bulb:nth-child(3n+1){animation-delay:1.6s}
+@keyframes twinkle{0%,100%{opacity:1}45%{opacity:1}55%{opacity:.45}65%{opacity:1}}
+.mistletoe{position:fixed;top:0;width:clamp(90px,18vw,150px);pointer-events:none;z-index:3}
+.mistletoe.l{left:0}.mistletoe.r{right:0;transform:scaleX(-1)}
+.bench{position:relative;background:linear-gradient(var(--wood1),var(--wood2));border-radius:14px;padding:14px 16px 0;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.35);display:flex;align-items:flex-end;gap:12px;overflow:hidden;min-height:128px;margin-top:22px}
+.bench .sign{flex:1;color:#f6e7c8;padding-bottom:16px}
+.bench .sign strong{font-family:var(--display);font-size:clamp(1.6rem,6vw,2.4rem);line-height:1;display:block;color:#ffe9a8;text-shadow:0 2px 0 #7a1c1c}
+.bench .sign span{font-size:.85rem;opacity:.85}
+.elf{width:clamp(150px,34vw,220px);flex:none;display:block}
+.elf .arm{transform-origin:118px 78px;animation:hammer .9s cubic-bezier(.5,0,.6,1) infinite}
+.elf .spark{opacity:0;animation:spark .9s infinite}
+.elf .toy{animation:bump .9s infinite;transform-origin:150px 104px}
+@keyframes hammer{0%,100%{transform:rotate(-55deg)}45%{transform:rotate(-55deg)}70%{transform:rotate(12deg)}80%{transform:rotate(4deg)}}
+@keyframes spark{0%,68%{opacity:0;transform:scale(.4)}74%{opacity:1;transform:scale(1)}90%,100%{opacity:0;transform:scale(1.3)}}
+@keyframes bump{0%,68%,100%{transform:none}74%{transform:scaleY(.9)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;position:relative;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);border-top:5px solid var(--green)}
+.panel:nth-of-type(even){border-top-color:var(--red)}
+.panel.hl{border-color:var(--accent);border-top:5px solid var(--red);background:var(--soft)}
+.panel.ok{border-color:var(--green)}
+#app > header, #app header{background:var(--panel);border-radius:12px;padding:14px 18px;border:2px dashed var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.28)}
+h1{color:var(--red)}
+h2{color:var(--green)}
+h1::before{content:"🎄 "}
+button.primary,.btn.primary{background:repeating-linear-gradient(135deg,var(--red) 0 10px,#c8333a 10px 20px);border-color:#7d1a1f;box-shadow:0 2px 0 #7d1a1f}
+button,.btn{border-radius:10px}
+tr.mine td{background:var(--soft)}
+th{color:var(--green)}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.snow i{position:absolute;top:-10px;color:#fff;opacity:.7;font-style:normal;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.elf *,.bulb,.snow{animation:none!important}.snow{display:none}}
+</style>
+</head>
+<body>
+<div class="lights" id="lights" aria-hidden="true"></div>
+<div class="mistletoe l" aria-hidden="true"><svg viewBox="0 0 150 150" aria-hidden="true"><path d="M0 0 C40 10 60 30 70 62" stroke="#3b6b2a" stroke-width="3" fill="none"/>
+<g fill="#4f8a35" stroke="#2e5a1f" stroke-width="1.5"><ellipse cx="45" cy="52" rx="26" ry="10" transform="rotate(30 45 52)"/><ellipse cx="88" cy="60" rx="26" ry="10" transform="rotate(-25 88 60)"/><ellipse cx="62" cy="90" rx="24" ry="9" transform="rotate(75 62 90)"/><ellipse cx="30" cy="22" rx="20" ry="8" transform="rotate(10 30 22)"/></g>
+<g fill="#f7f4ea" stroke="#c9c2ad"><circle cx="68" cy="64" r="6"/><circle cx="77" cy="70" r="5.5"/><circle cx="64" cy="73" r="5"/></g>
+<path d="M60 58 q-14 -6 -20 4 q12 6 20 -4zm12 0 q14 -8 22 2 q-12 8 -22 -2z" fill="#b3262d"/><circle cx="66" cy="58" r="4" fill="#8e1c22"/></svg></div><div class="mistletoe r" aria-hidden="true"><svg viewBox="0 0 150 150" aria-hidden="true"><path d="M0 0 C40 10 60 30 70 62" stroke="#3b6b2a" stroke-width="3" fill="none"/>
+<g fill="#4f8a35" stroke="#2e5a1f" stroke-width="1.5"><ellipse cx="45" cy="52" rx="26" ry="10" transform="rotate(30 45 52)"/><ellipse cx="88" cy="60" rx="26" ry="10" transform="rotate(-25 88 60)"/><ellipse cx="62" cy="90" rx="24" ry="9" transform="rotate(75 62 90)"/><ellipse cx="30" cy="22" rx="20" ry="8" transform="rotate(10 30 22)"/></g>
+<g fill="#f7f4ea" stroke="#c9c2ad"><circle cx="68" cy="64" r="6"/><circle cx="77" cy="70" r="5.5"/><circle cx="64" cy="73" r="5"/></g>
+<path d="M60 58 q-14 -6 -20 4 q12 6 20 -4zm12 0 q14 -8 22 2 q-12 8 -22 -2z" fill="#b3262d"/><circle cx="66" cy="58" r="4" fill="#8e1c22"/></svg></div>
+<div class="trim top" aria-hidden="true"></div><div class="trim bottom" aria-hidden="true"></div>
+<div class="snow" id="snow" aria-hidden="true"></div>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a><span>›</span><a href="/">Games</a><span>›</span><b>Kris Kringle</b></nav>
+  <div class="bench"><div class="sign"><strong>Santa's Workshop</strong><span>Kris Kringle draws, made by elves</span></div><svg class="elf" viewBox="0 0 220 130" role="img" aria-label="An elf hammering a toy at a workbench">
+<rect x="0" y="108" width="220" height="22" fill="#7b5230"/><rect x="0" y="108" width="220" height="4" fill="#9a6a3e"/>
+<g class="toy"><rect x="136" y="84" width="30" height="24" rx="3" fill="#1f5c3f"/><rect x="148" y="84" width="6" height="24" fill="#c99a2e"/><path d="M151 84 q-10 -12 -2 -12 q4 0 2 12 q0 -12 4 -12 q8 0 -4 12z" fill="#c99a2e"/></g>
+<g class="spark" style="transform-origin:150px 82px"><path d="M150 70 l3 8 8 -2 -6 6 6 6 -8 -2 -3 8 -3 -8 -8 2 6 -6 -6 -6 8 2z" fill="#ffd34d"/></g>
+<rect x="74" y="80" width="40" height="30" rx="8" fill="#b3262d"/><rect x="74" y="92" width="40" height="5" fill="#2a1d14"/><rect x="90" y="91" width="8" height="7" fill="#c99a2e"/>
+<circle cx="94" cy="64" r="16" fill="#f4c9a0"/><path d="M78 66 l-8 -6 9 0z M110 66 l8 -6 -9 0z" fill="#f4c9a0"/>
+<circle cx="89" cy="64" r="2" fill="#2a1d14"/><circle cx="100" cy="64" r="2" fill="#2a1d14"/><path d="M89 71 q5 4 10 0" stroke="#2a1d14" stroke-width="1.6" fill="none"/><circle cx="86" cy="69" r="2.5" fill="#f19a8a" opacity=".7"/><circle cx="103" cy="69" r="2.5" fill="#f19a8a" opacity=".7"/>
+<path d="M76 56 Q94 40 112 56 Q100 30 70 20 Q84 36 76 56z" fill="#1f5c3f"/><rect x="76" y="52" width="36" height="7" rx="3.5" fill="#fff"/><circle cx="70" cy="20" r="5" fill="#fff"/>
+<g class="arm"><rect x="112" y="74" width="26" height="8" rx="4" fill="#b3262d"/><circle cx="140" cy="78" r="5" fill="#f4c9a0"/><rect x="138" y="58" width="4" height="30" rx="2" fill="#8a5a2b" transform="rotate(90 140 78)"/><rect x="160" y="70" width="10" height="17" rx="2" fill="#555b66"/></g>
+<rect x="66" y="84" width="10" height="8" rx="4" fill="#b3262d"/><circle cx="68" cy="94" r="5" fill="#f4c9a0"/></svg></div>
+  <div id="app"><p class="muted">Loading…</p></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>(function(){const s=document.getElementById("snow");if(!s||matchMedia("(prefers-reduced-motion: reduce)").matches)return;for(let i=0;i<22;i++){const f=document.createElement("i");f.textContent="❄";f.style.left=Math.random()*100+"%";f.style.fontSize=(8+Math.random()*10)+"px";f.style.animationDuration=(9+Math.random()*10)+"s";f.style.animationDelay=(-Math.random()*18)+"s";s.appendChild(f);}})();</script>
+<script>(function(){
+const cols=['#ff3b30','#ffd60a','#34c759','#0a84ff','#ff9f0a','#bf5af2'];
+function draw(){const W=innerWidth,H=70,el=document.getElementById('lights');
+ const span=Math.max(160,Math.min(240,W/5)),sag=14,y=x=>8+sag*Math.abs(Math.sin(Math.PI*x/span));
+ let d='<defs>';cols.forEach((c,i)=>{d+=`<radialGradient id="g${i}" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><radialGradient id="h${i}"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`});d+='</defs>';
+ let pts='';for(let x=0;x<=W;x+=4)pts+=`${x},${y(x).toFixed(1)} `;
+ let g='';const gap=48,n=Math.floor(W/gap);let seed=7;const r=()=>(seed=(seed*9301+49297)%233280)/233280;
+ for(let k=0;k<n;k++){const x=gap*(k+.5),yy=y(x),i=k%cols.length,rot=(r()*36-18).toFixed(0);
+  g+=`<g transform="translate(${x.toFixed(0)} ${yy.toFixed(1)}) rotate(${rot})"><g class="bulb" style="animation-delay:-${(r()*3).toFixed(2)}s;animation-duration:${(2.5+r()*2).toFixed(2)}s"><circle cy="20" r="16" fill="url(#h${i})"/><path d="M-5 9 C-9 16 -8 26 0 32 C8 26 9 16 5 9 Z" fill="url(#g${i})"/></g><rect x="-4" width="8" height="10" rx="1.5" fill="#2f5a26"/><path d="M-4 3h8M-4 6h8" stroke="#1d3b1a" stroke-width=".8"/></g>`;}
+ el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${d}<polyline points="${pts}" fill="none" stroke="#1d3b1a" stroke-width="2.4"/><polyline points="${pts}" fill="none" stroke="#3d6b2e" stroke-width="1" stroke-dasharray="3 3"/>${g}</svg>`;}
+draw();let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(draw,150)});})();</script>
+<script src="qrcode.js"></script>
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const qs = new URLSearchParams(location.search);
+const EID = qs.get("event") || qs.get("e"), ADMIN = qs.get("admin"), CODE = qs.get("code") || qs.get("c");
+const app = $("#app");
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const toast = (t) => { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2200); };
+const fmtDate = (d) => { if (!d) return ""; const [y, m, day] = d.split("-").map(Number); return new Date(y, m - 1, day).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "long", year: "numeric" }); };
+const fmtTime = (t) => new Date(t).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const gameLink = (id) => `${location.origin}/kriskringle/?event=${id}`;
+const personLink = (id, c) => `${location.origin}/kriskringle/?event=${id}&code=${c}`;
+const adminLink = (id, a) => `${location.origin}/kriskringle/?event=${id}&admin=${a}`;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  let j = {}; try { j = await r.json(); } catch {}
+  return { ok: r.ok, status: r.status, ...j };
+}
+
+/* ---------------- Create an event ---------------- */
+function renderCreate() {
+  const mine = store.get("kk-admin") || [];
+  app.innerHTML = `
+  <div class="wrap" style="gap:18px">
+    <header><h1>Kris Kringle</h1><p class="muted">Enter everyone, set the budget and date, and draw. Nobody — including you — sees the draw. You get one link to send to everyone; each person picks their name, sets a PIN and sees who they're buying for.</p></header>
+    ${mine.length ? `<div class="panel"><h2>Your events</h2>${mine.map((e) => `<p><a href="${esc(adminLink(e.id, e.admin))}">${esc(e.title)}</a> <span class="muted small">· ${esc(fmtDate(e.date))}</span></p>`).join("")}<p class="muted small">Kept on this device only.</p></div>` : ""}
+    <form class="panel" id="f" autocomplete="off">
+      <h2>The event</h2>
+      <div class="grid2">
+        <label>Name<input name="title" placeholder="Dunne family Christmas" maxlength="80"></label>
+        <label>Budget<input name="budget" placeholder="$30" maxlength="40"></label>
+        <label>Exchange date<input name="date" type="date" required></label>
+        <label>Location<input name="location" placeholder="Nan's place" maxlength="120"></label>
+      </div>
+      <h3>People <span class="muted small" style="font-weight:400">— at least 3, including yourself if you're playing</span></h3>
+      <div class="people" id="people"></div>
+      <div class="row"><button type="button" id="addp">+ Add person</button><button type="button" class="link" id="paste">Paste a list</button></div>
+      <h3>Exclusions <span class="muted small" style="font-weight:400">— optional: pairs who shouldn't draw each other, such as partners</span></h3>
+      <div class="row"><select id="exa"></select><span>&amp;</span><select id="exb"></select><button type="button" id="addx">Add</button></div>
+      <div class="chips" id="xs"></div>
+      <p class="err" id="ferr"></p>
+      <div class="row" id="fbtns"><button class="primary" type="submit">Draw names</button></div>
+    </form>
+  </div>`;
+  const people = $("#people"); let ex = [];
+  const names = () => [...people.querySelectorAll("input")].map((i) => i.value.trim());
+  const addPerson = (v = "") => {
+    const d = document.createElement("div"); d.className = "row";
+    d.innerHTML = `<input maxlength="30" placeholder="Name" value="${esc(v)}"><button type="button" class="link" aria-label="Remove">✕</button>`;
+    d.querySelector("button").onclick = () => { d.remove(); syncX(); };
+    d.querySelector("input").oninput = syncX;
+    people.append(d); return d.querySelector("input");
+  };
+  const syncX = () => {
+    const n = names();
+    ex = ex.filter(([a, b]) => n.includes(a) && n.includes(b));
+    const opts = n.filter(Boolean).map((x) => `<option>${esc(x)}</option>`).join("");
+    $("#exa").innerHTML = opts; $("#exb").innerHTML = opts;
+    if ($("#exb").options.length > 1) $("#exb").selectedIndex = 1;
+    $("#xs").innerHTML = ex.map(([a, b], k) => `<span class="chip">${esc(a)} &amp; ${esc(b)}<button type="button" class="link" data-k="${k}" aria-label="Remove">✕</button></span>`).join("");
+    $("#xs").querySelectorAll("button").forEach((b) => b.onclick = () => { ex.splice(+b.dataset.k, 1); syncX(); });
+  };
+  for (let i = 0; i < 4; i++) addPerson();
+  $("#addp").onclick = () => addPerson().focus();
+  $("#paste").onclick = () => {
+    const t = prompt("Paste names, one per line or separated by commas:"); if (!t) return;
+    const list = t.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+    people.querySelectorAll(".row").forEach((r) => { if (!r.querySelector("input").value.trim()) r.remove(); });
+    list.forEach((n) => addPerson(n)); syncX();
+  };
+  $("#addx").onclick = () => {
+    const a = $("#exa").value, b = $("#exb").value;
+    if (!a || !b || a === b) return toast("Pick two different people");
+    if (ex.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return;
+    ex.push([a, b]); syncX();
+  };
+  syncX();
+  const submit = async (accept) => {
+    const f = $("#f"), n = names().filter(Boolean);
+    $("#ferr").textContent = "";
+    const body = { title: f.title.value, budget: f.budget.value, date: f.date.value, location: f.location.value, names: n,
+      exclusions: ex.map(([a, b]) => [n.indexOf(a), n.indexOf(b)]), accept };
+    const btn = f.querySelector("button.primary"); btn.disabled = true;
+    const r = await api("/api/kk/new", body);
+    btn.disabled = false;
+    if (r.id) {
+      const list = store.get("kk-admin") || [];
+      list.unshift({ id: r.id, admin: r.admin, title: body.title || "Kris Kringle", date: body.date });
+      store.set("kk-admin", list.slice(0, 20));
+      location.href = adminLink(r.id, r.admin) + "&new=1";
+      return;
+    }
+    $("#ferr").textContent = r.message || "Something went wrong. Try again.";
+    if (r.error === "few") {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "Draw anyway"; b.onclick = () => { b.remove(); submit(true); };
+      $("#fbtns").append(b);
+    }
+  };
+  $("#f").onsubmit = (e) => { e.preventDefault(); $("#fbtns").querySelectorAll("button:not(.primary)").forEach((b) => b.remove()); submit(false); };
+}
+
+/* ---------------- An event ---------------- */
+let EV = null, SESSION = EID ? store.get("kk:" + EID) : null, pickIdx = -1, pickMode = "";
+async function load() {
+  const r = await api(`/api/kk/${EID}?t=${encodeURIComponent(SESSION || "")}${ADMIN ? "&admin=" + encodeURIComponent(ADMIN) : ""}${CODE ? "&c=" + encodeURIComponent(CODE) : ""}`);
+  if (!r.ok) { app.innerHTML = `<div class="panel"><h2>Event not found</h2><p>Check the link, or <a href="/kriskringle/">start a new Kris Kringle</a>.</p></div>`; return; }
+  if (SESSION && r.me < 0) { store.del("kk:" + EID); SESSION = null; }
+  EV = r; render();
+}
+async function act(body) {
+  const r = await api(`/api/kk/${EID}`, { ...body, t: SESSION, admin: ADMIN, c: CODE });
+  if (r.session) { SESSION = r.session; store.set("kk:" + EID, SESSION); }
+  if (r.event) { EV = r.event; }
+  return r;
+}
+
+function render() {
+  const e = EV, me = e.me, focus = document.activeElement?.id;
+  const wishDraft = $("#mywish")?.value;
+  app.innerHTML = `
+  <div class="wrap" style="gap:16px">
+    <header>
+      <h1>${esc(e.title)}</h1>
+      <div class="facts">
+        <div><b>Exchange</b>${esc(fmtDate(e.date))}</div>
+        ${e.budget ? `<div><b>Budget</b>${esc(e.budget)}</div>` : ""}
+        ${e.location ? `<div><b>Where</b>${esc(e.location)}</div>` : ""}
+        <div><b>First to unwrap</b>${esc(e.starter)}</div>
+      </div>
+    </header>
+    ${e.admin ? adminPanel() : ""}
+    ${e.revealed ? `<div class="panel ok"><h2>The draw is revealed</h2><p>The exchange day has passed, so everyone's Kris Kringle and wishlist is now shown below.</p></div>` : ""}
+    ${me >= 0 ? mePanel() : e.revealed ? "" : whoPanel()}
+    <div class="panel">
+      <h2>Everyone</h2>
+      <table>
+        <thead><tr><th class="hide-sm">#</th><th>Name</th><th>Buying for</th><th>Wishlist</th><th></th></tr></thead>
+        <tbody>${e.people.map((p, i) => `
+          <tr class="${i === me ? "mine" : ""}">
+            <td class="hide-sm muted">${i + 1}</td>
+            <td><b>${esc(p.name)}</b>${i === me ? ` <span class="muted small">(you)</span>` : ""}</td>
+            <td>${p.gives ? esc(p.gives) : `<span class="red" aria-label="hidden">*******</span>`}</td>
+            <td class="wish">${p.wish !== null ? (p.wish ? esc(p.wish) : `<span class="muted small">none yet</span>`) : `<span class="red" aria-label="hidden">${p.hasWish ? "*******" : ""}</span>`}</td>
+            <td>${p.claimed ? `<span class="tick" title="Has claimed their name">✓</span>` : `<span class="muted small" title="Not claimed yet">○</span>`}</td>
+          </tr>`).join("")}</tbody>
+      </table>
+      ${e.revealed ? "" : `<p class="muted small" style="margin-top:8px">✓ means that person has claimed their name. Each person sees only who they're buying for and that person's wishlist; your own wishlist is seen only by whoever is buying for you. Everything is revealed the day after the exchange.</p>`}
+    </div>
+    <div class="panel">
+      <h2>Change log</h2>
+      <p class="muted small">Every claim, wishlist update and organiser change is recorded here, visible to everyone.</p>
+      <ul class="log">${e.log.map((l) => `<li><time>${esc(fmtTime(l.at))}</time>${esc(l.text)}</li>`).join("")}</ul>
+    </div>
+    ${me < 0 && !ADMIN ? `<p class="muted small">Organising your own? <a href="/kriskringle/">Start a Kris Kringle</a>.</p>` : ""}
+  </div>`;
+  wire();
+  if (wishDraft !== undefined && $("#mywish")) $("#mywish").value = wishDraft;
+  if (focus && $("#" + focus)) $("#" + focus).focus();
+}
+
+function mePanel() {
+  const e = EV, kk = e.people[e.kk], mine = e.people[e.me];
+  return `<div class="panel hl">
+    <p class="muted" style="margin:0">Hi ${esc(mine.name)}, you're buying for</p>
+    <div class="big">${esc(kk.name)}</div>
+    <h3>${esc(kk.name)}'s wishlist</h3>
+    <p class="wish">${kk.wish ? esc(kk.wish) : `<span class="muted">Nothing yet. Check back later.</span>`}</p>
+    <h3>Your wishlist</h3>
+    <p class="muted small">Only you and the person buying for you can see this.</p>
+    <textarea id="mywish" maxlength="1000" placeholder="Ideas, sizes, things to avoid…">${esc(mine.wish || "")}</textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="savewish">Save wishlist</button><button class="link" id="logout">Not ${esc(mine.name)}? Sign out</button></div>
+  </div>`;
+}
+
+function whoPanel() {
+  const e = EV;
+  if (pickIdx === -1 && e.invite >= 0) pickIdx = e.invite;
+  const p = e.people[pickIdx];
+  let inner;
+  if (!p) {
+    inner = `<p>Tap your name. To claim it the first time, use the personal link the organiser sent you; after that you can sign in here with your PIN on any device.</p><div class="chips">${e.people.map((q, i) => `<button class="pick" data-i="${i}">${esc(q.name)}${q.claimed ? " ✓" : ""}</button>`).join("")}</div>
+      <p class="muted small">Names with ✓ have been claimed. If it's yours, tap it to sign in with your PIN. Can't see your name? It may be listed differently (say "Uncle Bob" for Robert); if it's not there at all, ask the organiser.</p>`;
+  } else if (!p.claimed && pickIdx !== e.invite) {
+    inner = `<p><b>${esc(p.name)}</b> hasn't been claimed yet. To claim your name, open the <b>personal link</b> the organiser sent you. It only works for you. If you haven't had one, ask the organiser.</p>
+      <div class="row"><button class="link" id="back">Back</button></div>`;
+  } else if (!p.claimed) {
+    inner = `<p>You're <b>${esc(p.name)}</b>. Choose a 4-digit PIN. You'll need it to see your Kris Kringle on another device.</p>
+      <div class="grid2"><label>PIN<input id="pin" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off"></label><label>PIN again<input id="pin2" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
+      <p class="err" id="perr"></p>
+      <div class="row"><button class="primary" id="claim">Show my Kris Kringle</button><button class="link" id="back">Not me</button></div>`;
+  } else {
+    inner = `<p><b>${esc(p.name)}</b> has been claimed. If that's you, enter your PIN.</p>
+      <label style="max-width:200px">PIN<input id="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <p class="err" id="perr"></p>
+      <div class="row"><button class="primary" id="login">Sign in</button><button class="link" id="back">Back</button></div>
+      <p class="muted small" style="margin-top:10px">Didn't claim this yourself? <button class="link" id="report">Tell the organiser</button>. Forgot your PIN? The organiser can reset it.</p>`;
+  }
+  return `<div class="panel hl"><h2>Who are you?</h2>${inner}</div>`;
+}
+
+function adminPanel() {
+  const e = EV, a = e.admin, link = gameLink(e.id), alink = adminLink(e.id, ADMIN);
+  const fresh = qs.get("new") === "1";
+  const claimed = e.people.filter((p) => p.claimed).length;
+  const text = `You're in the ${e.title} Kris Kringle! Open this link, tap your name and set a PIN to see who you're buying for:`;
+  return `<div class="panel ${fresh ? "hl" : ""}">
+    <h2>${fresh ? "Names drawn. Now send everyone their link" : "Organiser"}</h2>
+    <p>Each person gets their own <b>personal link</b>, which can claim only their name. Send each one privately, however suits that person: text, WhatsApp, Messenger, Instagram, Discord, email…</p>
+    <table style="margin:6px 0 12px"><tbody>${e.people.map((p, i) => `<tr><td>${p.claimed ? `<span class="tick">✓</span>` : "○"} <b>${esc(p.name)}</b></td><td style="text-align:right">${p.claimed ? `<span class="muted small">claimed</span>` : `<button class="primary pshare" data-i="${i}">Send…</button> <button class="pcopy" data-i="${i}">Copy</button>`}</td></tr>`).join("")}</tbody></table>
+    <h3>Group link</h3>
+    <p class="muted small">Optional: anyone can view the table with this, and people who've already claimed can sign in with their PIN. It can't claim a name.</p>
+    <div class="linkbox">${esc(link)}</div>
+    <div class="row" style="margin-top:8px">
+      <button id="share">Share…</button>
+      <button id="copy">Copy link</button>
+      <a class="btn hidden" href="sms:?&body=${encodeURIComponent(text + " " + link)}">SMS</a>
+      <a class="btn hidden" href="mailto:?subject=${encodeURIComponent(e.title + " — Kris Kringle")}&body=${encodeURIComponent(text + "\n\n" + link)}">Email</a>
+      <button id="qrbtn">QR code</button>
+    </div>
+    <div id="qrbox" class="hidden" style="margin-top:10px"></div>
+    <h3>Your organiser link</h3>
+    <p class="muted small">Keep this one to yourself: it's how you get back to this panel. Bookmark it or send it to yourself. It doesn't show the draw.</p>
+    <div class="linkbox">${esc(alink)}</div>
+    <div class="row" style="margin-top:8px"><button id="sharea">Send to myself…</button><button id="copya">Copy</button></div>
+    <h3>Who has claimed their name (${claimed} of ${e.people.length})</h3>
+    ${a.flags.length ? `<div class="panel hl" style="padding:10px 12px;margin:6px 0"><b>Needs a look</b>${a.flags.map((f) => `<p class="small" style="margin:4px 0">${esc(fmtTime(f.at))}: ${esc(f.text)}</p>`).join("")}<button class="link" id="dismiss">Dismiss</button></div>` : ""}
+    <div class="chips">${e.people.map((p, i) => `<span class="chip">${p.claimed ? `<span class="tick">✓</span>` : "○"} ${esc(p.name)}${p.claimed ? `<button class="link reset" data-i="${i}" title="Reset claim and PIN">reset</button>` : ""}<button class="link rename" data-i="${i}" title="Rename">✎</button></span>`).join("")}</div>
+    <p class="muted small">✎ renames someone (the draw doesn't change). Reset clears a claim and PIN (for a forgotten PIN or the wrong person claiming), so the name can be claimed again. Resets are logged.</p>
+    ${a.exclusions.length ? `<h3>Exclusions</h3><p class="small">${a.exclusions.map(([x, y]) => esc(x) + " &amp; " + esc(y)).join("; ")}</p>` : ""}
+    <details style="margin-top:10px"><summary><b>Edit event details</b></summary>
+      <div class="grid2" style="margin-top:8px">
+        <label>Name<input id="ed-title" value="${esc(e.title)}" maxlength="80"></label>
+        <label>Budget<input id="ed-budget" value="${esc(e.budget)}" maxlength="40"></label>
+        <label>Exchange date<input id="ed-date" type="date" value="${esc(e.date)}"></label>
+        <label>Location<input id="ed-location" value="${esc(e.location)}" maxlength="120"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="saveed">Save details</button></div>
+    </details>
+  </div>`;
+}
+
+function share(url, title, text) {
+  if (navigator.share) navigator.share({ title, text, url }).catch(() => {});
+  else copy(url);
+}
+function copy(t) { navigator.clipboard?.writeText(t).then(() => toast("Link copied"), () => prompt("Copy this link:", t)); }
+
+function wire() {
+  const e = EV;
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  document.querySelectorAll(".pick").forEach((b) => b.onclick = () => { pickIdx = +b.dataset.i; pickMode = ""; render(); $("#pin")?.focus(); });
+  on("back", () => { pickIdx = -2; render(); });
+  on("claim", async () => {
+    const pin = $("#pin").value, pin2 = $("#pin2").value;
+    if (!/^\d{4}$/.test(pin)) return $("#perr").textContent = "The PIN is 4 digits.";
+    if (pin !== pin2) return $("#perr").textContent = "The two PINs don't match.";
+    const r = await act({ action: "claim", person: pickIdx, pin });
+    if (r.session) { pickIdx = -2; render(); window.scrollTo(0, 0); }
+    else { if (r.event) render(); $("#perr") && ($("#perr").textContent = r.message || "Couldn't claim."); }
+  });
+  on("login", async () => {
+    const r = await act({ action: "login", person: pickIdx, pin: $("#pin").value });
+    if (r.session) { pickIdx = -2; render(); } else $("#perr").textContent = r.message || "Couldn't sign in.";
+  });
+  on("report", async () => { await act({ action: "report", person: pickIdx }); pickIdx = -2; render(); toast("The organiser has been told"); });
+  on("savewish", async () => { const r = await act({ action: "wish", wish: $("#mywish").value }); if (r.ok !== false) { render(); toast("Wishlist saved"); } });
+  on("logout", async () => { await act({ action: "logout" }); store.del("kk:" + EID); SESSION = null; load(); });
+  if (!e.admin) return;
+  const link = gameLink(e.id), alink = adminLink(e.id, ADMIN);
+  on("share", () => share(link, e.title + " — Kris Kringle", `You're in the ${e.title} Kris Kringle! Tap your name and set a PIN to see who you're buying for.`));
+  on("copy", () => copy(link));
+  on("sharea", () => share(alink, "Organiser link: " + e.title, "My organiser link for the Kris Kringle (keep private)."));
+  on("copya", () => copy(alink));
+  const msg = (p) => `Hi ${p.name}! You're in the ${e.title} Kris Kringle. This link is just for you. Open it and set a PIN to see who you're buying for:`;
+  document.querySelectorAll(".pshare").forEach((b) => b.onclick = () => { const p = e.people[+b.dataset.i]; share(personLink(e.id, e.admin.codes[+b.dataset.i]), e.title + " — Kris Kringle", msg(p)); });
+  document.querySelectorAll(".pcopy").forEach((b) => b.onclick = () => copy(personLink(e.id, e.admin.codes[+b.dataset.i])));
+  on("qrbtn", () => {
+    const box = $("#qrbox"); box.classList.toggle("hidden");
+    if (!box.innerHTML) { const q = qrcode(0, "M"); q.addData(link); q.make(); box.innerHTML = `<div class="qr">${q.createImgTag(6, 8)}</div><p class="muted small">Point a phone camera at this to open the game link.</p>`; }
+  });
+  on("dismiss", async () => { await act({ action: "admin-dismiss" }); render(); });
+  document.querySelectorAll(".reset").forEach((b) => b.onclick = async () => {
+    const p = e.people[+b.dataset.i];
+    if (!confirm(`Reset ${p.name}'s claim and PIN? ${p.name} gets a new personal link (the old one stops working), which you'll need to send them.`)) return;
+    await act({ action: "admin-reset", person: +b.dataset.i }); render(); toast("Reset");
+  });
+  document.querySelectorAll(".rename").forEach((b) => b.onclick = async () => {
+    const p = e.people[+b.dataset.i], n = prompt(`Rename ${p.name} to:`, p.name);
+    if (!n || n.trim() === p.name) return;
+    const r = await act({ action: "admin-rename", person: +b.dataset.i, name: n });
+    if (r.event && r.ok !== false) { render(); toast("Renamed"); } else toast(r.message || "Couldn't rename");
+  });
+  on("saveed", async () => {
+    const r = await act({ action: "admin-details", title: $("#ed-title").value, budget: $("#ed-budget").value, date: $("#ed-date").value, location: $("#ed-location").value });
+    if (r.event) { render(); toast("Details saved"); } else toast(r.message || "Couldn't save");
+  });
+}
+
+if (!EID) renderCreate();
+else {
+  load();
+  // keep the table, ticks and log fresh while the page is open (pauses while someone is typing)
+  setInterval(() => { if (document.visibilityState === "visible" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) load(); }, 20000);
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # games.jdunne.au
 
-Home of SmukkeGammon (backgammon) and future games, served at games.jdunne.au.
+Home of SmukkeGammon (backgammon), Sudoku and future games, served at games.jdunne.au.
 
 Backgammon for two players on separate devices, with an optional bot opponent. Runs on Cloudflare: the page is served as static assets, and each game room is a Durable Object that stores the board and pushes every move to both players over a WebSocket.
 
@@ -10,6 +10,7 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 
 - `public/index.html` — the games landing page (games.jdunne.au)
 - `public/backgammon/index.html` — the backgammon game (games.jdunne.au/backgammon)
+- `public/sudoku/index.html` and `public/sudoku/engine.js` — Sudoku (games.jdunne.au/sudoku). Runs entirely in the browser; progress, settings and best times are kept on the device
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
 - `wrangler.toml` — Cloudflare settings
@@ -58,6 +59,15 @@ https://games.jdunne.au/api/room/<code>/history
 The latest 200 games per room are kept.
 
 The current board of a room can be read (not changed) at `https://games.jdunne.au/api/room/<code>/state`.
+
+## Sudoku scoreboards
+
+Finished Sudoku games can go on shared scoreboards: one per level, plus one for each day's puzzle. They live in the D1 database (binding `DB`, table `sudoku_scores`, created automatically on first use). See `src/sudoku.js`.
+
+```
+https://games.jdunne.au/api/sudoku/scores?board=hard
+https://games.jdunne.au/api/sudoku/scores?board=daily:2026-12-04
+```
 
 ## Run locally
 

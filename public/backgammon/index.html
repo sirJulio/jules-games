@@ -78,7 +78,14 @@ button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .sp-body{flex:1;min-height:0;overflow:auto;background:var(--panel);border-radius:6px}
 .sidepanel .sb{font-size:.74rem;color:var(--fg)}.sidepanel .sb th,.sidepanel .sb td{padding:4px 6px}
 @media (max-width:1000px){.sidepanel{display:none}}
+.fsbtn{position:fixed;right:12px;bottom:12px;z-index:50;opacity:.8;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.invbtn{right:56px}
+.invtip{position:fixed;right:12px;bottom:56px;z-index:50;background:var(--panel);color:var(--fg);padding:4px 10px;border-radius:8px;font-size:14px}
+.fsbtn:hover,.fsbtn:focus-visible{opacity:1}
 .gearwrap{position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.gearrow{display:flex;gap:6px}
+.avatar{font-weight:700;font-size:1rem;background:var(--accent);color:var(--bg)}
+.avatar[aria-expanded="true"]{outline:2px solid var(--fg)}
 .myname{border:0;background:none;padding:0;font:inherit;font-size:.78rem;font-weight:600;color:var(--fg);cursor:pointer;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.myname:hover{color:var(--accent)}
 .gear{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:999px;border:0;background:var(--panel);color:var(--fg);cursor:pointer}
 .gear[aria-expanded="true"]{outline:2px solid var(--accent)}
@@ -139,8 +146,8 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
   .wrap>.status h1{grid-area:title;margin:0}
   #pipPill{grid-area:pips;justify-self:start}
   .pipsrow>.pill:not(#pipPill){grid-area:seats;justify-self:end;white-space:normal;max-width:232px}
-  #modeWrap{grid-area:rmode;justify-self:center}
-  #mode{justify-self:end;margin-left:0!important;white-space:normal;text-align:right}
+  #modeWrap{grid-area:rmode;justify-self:center;margin-left:0}
+  #mode{margin-left:0!important;white-space:normal;text-align:center}
   .gearwrap{grid-area:rtop;justify-self:end}
   #pipChart{grid-area:chart}
   #scorePanel{grid-area:score}
@@ -187,19 +194,43 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
 .clockask p{margin:0}.clockask .opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .clockask button{font-size:.85rem;padding:6px 10px}
 @media (min-width:1001px){.clockask{grid-area:1/2/5/3;position:static;transform:none;align-self:center;justify-self:center}}
+.anapanel{position:fixed;inset:0;z-index:45;background:rgba(10,20,15,.55);display:grid;place-items:center;padding:12px}
+.anacard{background:var(--panel);color:var(--fg);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(760px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden}
+.anahead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid color-mix(in srgb,var(--muted) 25%,transparent)}
+#anaBody{overflow:auto;padding:12px 16px;display:grid;gap:12px;font-size:.9rem}
+#anaBody table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#anaBody th,#anaBody td{padding:5px 8px;text-align:left;border-bottom:1px solid color-mix(in srgb,var(--muted) 18%,transparent)}
+#anaBody td.num,#anaBody th.num{text-align:right}
+#anaBody .note{color:var(--muted);font-size:.8rem;margin:0}
+#anaBody .bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--muted) 20%,transparent);overflow:hidden}#anaBody .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+#anaBody .err{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--muted) 18%,transparent)}
+#anaBody .err .tag{font-weight:700;white-space:nowrap}#anaBody .err .sub{grid-column:2/4;color:var(--muted);font-size:.82rem}
 @media (prefers-reduced-motion:reduce){.result .card{animation:none}}
 </style>
 </head><body>
 
+<div id="anaPanel" class="anapanel" role="dialog" aria-modal="true" hidden><div class="anacard"><div class="anahead"><b data-t="anaTitle">Game analysis</b><button id="anaClose" data-t="close">Close</button></div><div id="anaBody"></div></div></div>
+<div id="gamesPanel" class="anapanel" role="dialog" aria-modal="true" hidden><div class="anacard"><div class="anahead"><b data-t="myGames">My games</b><button id="gamesClose" data-t="close">Close</button></div><div id="gamesBody"></div></div></div>
 <div id="updateBar" class="update" role="status" hidden><span data-t="newVersion">A new version of SmukkeGammon is ready.</span><button id="updateBtn" class="primary" data-t="refresh">Refresh</button></div>
+<button id="invite" class="gear fsbtn invbtn" title="Copy invite link" aria-label="Copy invite link"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+<button id="fsBtn" class="gear fsbtn" title="Full screen" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path id="fsIcon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <div class="wrap">
   <a class="back" href="/" data-t="allGames">← All games</a>
   <div class="status">
     <h1 data-t="title">SmukkeGammon</h1>
     <span class="modewrap" id="modeWrap" tabindex="0"><span class="pill" id="mode">Connecting…</span><span class="obslist" id="obsList" role="tooltip"></span></span>
     <div class="gearwrap">
-      <button id="myNameTag" class="myname" title="Change my name" hidden></button>
-      <button id="gear" class="gear" aria-haspopup="true" aria-expanded="false" aria-controls="prefs" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+      <div class="gearrow">
+      <button id="myNameTag" class="gear avatar" aria-haspopup="true" aria-expanded="false" aria-controls="acct" hidden></button>
+      <div id="acct" class="prefs" role="menu" hidden>
+        <p class="prefs-h" id="acctName"></p>
+        <p class="prefs-note" id="acctPin"></p>
+        <button id="acctRename" class="prefs-btn" data-t="changeName">Change my name</button>
+        <button id="acctPinBtn" class="prefs-btn"></button>
+        <button id="acctGames" class="prefs-btn" data-t="myGames">My games</button>
+        <button id="acctOut" class="prefs-btn" data-t="signOut">Sign out on this device</button>
+      </div>
+      <button id="gear" class="gear" aria-haspopup="true" aria-expanded="false" aria-controls="prefs" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></div>
       <div id="prefs" class="prefs" role="menu" hidden>
         <p class="prefs-h" data-t="prefShow">Show on the board</p>
         <label><input type="checkbox" data-pref="score"> <span data-t="prefScore">Scoreboard</span></label>
@@ -214,7 +245,6 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
         <button id="numsBtn" class="prefs-btn"><span data-t="pointNums">Point numbers</span>: <b id="numsNow"></b></button>
         <button id="styleBtn" class="prefs-btn"><span data-t="boardStyle">Board style</span>: <b id="styleNow"></b></button>
         <button id="langBtn" class="prefs-btn">Language · Sprog: <b id="langNow">English</b></button>
-        <button id="nameChange" class="prefs-btn" data-t="changeName">Change my name</button>
         <hr>
 <p class="prefs-note" data-t="note">Tap one of your checkers, then a highlighted point (or the tray on the right to bear off). White moves anticlockwise toward the bottom-right home; Black toward the top-right. Moves save as you make them, so your friend sees them live. Send your friend the invite link to play in this room.</p>
       </div>
@@ -229,7 +259,11 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
       <p class="resHead" data-t="nameTitle">Your name</p>
       <p class="resSub" data-t="nameHelp">Shown to others in this room and on the scoreboard.</p>
       <input id="nameInput" maxlength="20" autocomplete="nickname" style="font:inherit;font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg)">
-      <div class="controls" style="justify-content:center"><button class="primary" type="submit" data-t="save">Save</button></div>
+      <label class="resSub" for="pinInput" data-t="pinLabel" style="margin-top:10px">PIN (4 digits, optional)</label>
+      <input id="pinInput" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" style="font:inherit;font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg);letter-spacing:.3em;width:7em;justify-self:center">
+      <p class="resSub" data-t="pinHelp">Add a PIN to keep your name. On any device, enter the same name and PIN to get your seat and scores back.</p>
+      <p class="resSub" id="pinMsg" role="alert" style="color:var(--accent)" hidden></p>
+      <div class="controls" style="justify-content:center"><button id="nameCancel" type="button" data-t="cancel">Cancel</button><button class="primary" type="submit" data-t="save">Save</button></div>
     </form>
   </div>
   <div id="lvlPick" class="result" style="position:fixed;z-index:19" hidden>
@@ -269,6 +303,7 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
           <button id="again" class="primary" data-t="again">Play again</button>
           <button id="look" data-t="look">View board</button>
           <button id="exportGame" data-t="exportGame">Export game</button>
+          <button id="analyseGame" data-t="analyseGame">Analyse game</button>
         </div>
       </div>
     </div>
@@ -277,7 +312,7 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
       <div class="sp-body"><table class="sb"><thead><tr><th data-t="colPlayer">Player</th><th class="num" data-t="colPts">Points</th><th class="num" data-t="colWon">Won</th><th class="num" data-t="colPlayed">Played</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
     </div>
   </div>
-  <div class="status msgrow"><span class="pill"><span data-t="room">Room</span> <b id="roomCode" style="margin-left:4px"></b></span><span class="pill clockpill" id="clockPill" hidden></span><span id="msg">Loading the table…</span><button id="invite" data-t="invite">Copy invite link</button></div>
+  <div class="status msgrow"><span class="pill"><span data-t="room">Room</span> <b id="roomCode" style="margin-left:4px"></b></span><span class="pill clockpill" id="clockPill" hidden></span><span id="msg">Loading the table…</span></div>
   <div class="controls">
     <button id="roll" class="primary">Roll dice</button>
     <button id="confirmTurn" class="primary" hidden data-t="confirmMove">Confirm move</button>
@@ -354,7 +389,7 @@ function legal(st){
 const name=c=>t(c==="w"?"white":"black");
 // ---------- Language: each viewer's own choice, kept on their device ----------
 const STR={
- en:{white:"White",black:"Black",title:"SmukkeGammon",allGames:"← All games",pips:"pips",again:"Play again",look:"View board",room:"Room",
+ en:{pinRename:"Enter your PIN to move it to the new name.",myGames:"My games",gamesNone:"No finished games linked to you yet. Games you finish from now on appear here.",gamesLoading:"Loading…",gWon:"Won",gLost:"Lost",gVs:"vs",gRoom:"room",gFile:"Game file",gamesNote:"Set a PIN so these follow you to other devices.",pinOn:"PIN set: you can sign in on other devices.",pinOff:"No PIN yet: your name lives only on this device.",pinSet:"Set a PIN",pinOther:"Sign in as someone else",signOut:"Sign out on this device",pinLabel:"PIN (4 digits, optional)",pinHelp:"Add a PIN to keep your name. On any device, enter the same name and PIN to get your seat and scores back.",pinWrong:"That name is taken and the PIN doesn't match.",pinLocked:n=>"Too many wrong PINs. Try again in "+n+" min.",pinBad:"The PIN must be 4 digits.",pinOffline:"Couldn't check the PIN. Try again.",pinBack:"Welcome back.",fsEnter:"Full screen",fsExit:"Exit full screen",white:"White",black:"Black",title:"SmukkeGammon",allGames:"← All games",pips:"pips",again:"Play again",look:"View board",room:"Room",
   invite:"Copy invite link",copied:"Link copied",copyPrompt:"Copy this link for your friend:",undo:"Undo move",confirmMove:"Confirm move",
   sitW:"Sit as White",sitB:"Sit as Black",newGameBtn:"New game",newYes:"Yes, reset board",cancel:"Cancel",
   vsComputer:"Play vs computer",backOnline:"Back to online table",
@@ -375,7 +410,12 @@ const STR={
   rollFor:c=>"Roll for "+c,rollStart:c=>"Roll 1 die ("+c+")",takeSeat:"Take a seat to roll",gameOver:"Game over",
   ahead:(l,n)=>"("+l+" ahead by "+n+")",even:"(even)",you:"you",computer:"the computer",friend:"your friend",
   seatYou:"you",seatTaken:"taken",seatOpen:"open",seatDevice:"this device",seatComputer:"Computer",
-  modePractice:"Practice vs computer",modeOnline:(p,w)=>"Online · "+p+" seated · "+w+(w===1?" observer":" observers"),obsNone:"No one is observing.",exportGame:"Export game",ckAsk:"Play this game with a clock?",ckNo:"No clock",ckProposes:(n,p)=>n+" proposes a clock: "+p+".",ckAccept:"Accept",ckDecline:"Decline",ckWaiting:p=>"Waiting for your opponent to accept: "+p+".",
+  modePractice:"Practice vs computer",modeOnline:(p,w)=>"Online · "+p+" seated · "+w+(w===1?" observer":" observers"),obsNone:"No one is observing.",analyseGame:"Analyse game",anaTitle:"Game analysis",anaLoading:"Loading GNU Backgammon…",anaRunning:"Analysing every move and cube decision…",
+  anaFail:m=>"The analysis couldn't run: "+m,anaNoGame:"There is no finished game to analyse.",anaPlayer:"Player",anaErrRate:"Error rate",anaRating:"Rating",anaMarks:"Doubtful / bad / very bad",anaCube:"Cube errors",anaLuck:"Luck",
+  anaMistakes:"Moves to look at",anaNone:"No mistakes worth flagging. Well played, both of you!",anaTurn:(n,p,d)=>"Turn "+n+" · "+p+(d?" · "+d:""),
+  anaPlayed:(a,b)=>"Played "+a+"; best was "+b+".",anaCubeTxt:(a,b)=>"Chose: "+a+". Better: "+b+".",anaDoubtful:"Doubtful",anaBad:"Bad",anaVeryBad:"Very bad",
+  anaDownload:"Download full analysis",anaAbout:"Analysed by GNU Backgammon (2-ply). Error rate is equity lost per move, in thousandths of a point (lower is better). Loss in brackets is in points per game.",
+  cubeNoDouble:"no double",cubeDouble:"double",cubeTake:"take",cubePass:"pass",exportGame:"Export game",ckAsk:"Play this game with a clock?",ckNo:"No clock",ckProposes:(n,p)=>n+" proposes a clock: "+p+".",ckAccept:"Accept",ckDecline:"Decline",ckWaiting:p=>"Waiting for your opponent to accept: "+p+".",
   ckTournament:"Tournament",ckNormal:"Online normal",ckBlitz:"Blitz",ckRelaxed:"Relaxed",ckDesc:(per,bank)=>per+" s per move + "+bank+" min bank",ckAuto:c=>c+" ran out of time, so a random legal move was played.",ckOutForfeit:"out of time loses",ckOutRandom:"out of time plays a random move",ckOut3:"3 random moves, then out of time loses",timeUp:c=>c+" ran out of time.",kindtimeout:"A win on time",obsYou:"you",watchingMsg:"You're watching. Sit as White or Black to play.",watchingFull:"You're watching.",leaveSeat:"Leave seat",double:"Double",take:"Take",drop:"Decline",doubles:(c,v)=>c+" offers a double, to "+v+".",takes:(c,v)=>c+" takes. The cube is now on "+v+".",drops:c=>c+" declines the double.",kinddropped:"Double declined",answerQ:"Take or decline?",waitAnswer:c=>"Waiting for "+c+" to answer.",inviteW:"Invite bot as White",inviteB:"Invite bot as Black",removeBot:"Remove bot",seatBot:"wildbg bot",lvlTitle:"How strong should the bot play?",lvl1:"Beginner",lvl2:"Casual",lvl3:"Strong",lvl4:"Expert",cancel:"Cancel",thisDevice:"this device",botThinking:"The bot is thinking…",botFallback:"The wildbg engine didn't answer, so the bot made a simple backup move.",botHere:"The bot plays from this device, so keep this page open.",reconnecting:"Reconnecting…",connecting:"Connecting…",
   youWin:"You win!",rxTurning:"Your turning point",rxTurnTxt:(n,p,b,x)=>"Turn "+n+", you played "+p+". The bot preferred "+b+", worth about "+x+"% more winning chances.",
   tipHit:"Tip: when a hit is on offer, taking it often swings the game.",tipNoHit:"Tip: hitting isn't always right; sometimes it leaves you exposed to a return shot.",
@@ -389,7 +429,7 @@ const STR={
   kindsingle:"A single game",kindgammon:"A gammon",kindbackgammon:"A backgammon",
   worth:n=>", worth "+n+(n===1?" point. ":" points. "),boreOff:(l,n)=>l+" bore off "+n+" of 15 checkers.",You:"You",
   autoFinish:"Auto finish",stopAuto:"Stop auto finish",autoOn:c=>"The computer is finishing the race for "+c+".",thinking:"Computer is thinking…",compPlayed:p=>"Computer played "+p+"."},
- da:{white:"Hvid",black:"Sort",title:"SmukkeGammon",allGames:"← Alle spil",pips:"pips",again:"Spil igen",look:"Se brættet",room:"Rum",
+ da:{pinRename:"Skriv din PIN for at flytte den til det nye navn.",myGames:"Mine spil",gamesNone:"Ingen afsluttede spil knyttet til dig endnu. Spil du afslutter fra nu af, vises her.",gamesLoading:"Henter…",gWon:"Vundet",gLost:"Tabt",gVs:"mod",gRoom:"rum",gFile:"Spilfil",gamesNote:"Vælg en PIN, så de følger dig til andre enheder.",pinOn:"PIN sat: du kan logge ind på andre enheder.",pinOff:"Ingen PIN endnu: dit navn findes kun på denne enhed.",pinSet:"Vælg en PIN",pinOther:"Log ind som en anden",signOut:"Log ud på denne enhed",pinLabel:"PIN (4 cifre, valgfri)",pinHelp:"Tilføj en PIN for at beholde dit navn. På enhver enhed: skriv samme navn og PIN for at få din plads og dine point tilbage.",pinWrong:"Navnet er taget, og PIN-koden passer ikke.",pinLocked:n=>"For mange forkerte PIN-koder. Prøv igen om "+n+" min.",pinBad:"PIN-koden skal være 4 cifre.",pinOffline:"Kunne ikke tjekke PIN-koden. Prøv igen.",pinBack:"Velkommen tilbage.",fsEnter:"Fuld skærm",fsExit:"Afslut fuld skærm",white:"Hvid",black:"Sort",title:"SmukkeGammon",allGames:"← Alle spil",pips:"pips",again:"Spil igen",look:"Se brættet",room:"Rum",
   invite:"Kopiér invitationslink",copied:"Link kopieret",copyPrompt:"Kopiér dette link til din ven:",undo:"Fortryd træk",confirmMove:"Bekræft træk",
   sitW:"Spil som Hvid",sitB:"Spil som Sort",newGameBtn:"Nyt spil",newYes:"Ja, nulstil brættet",cancel:"Annuller",
   vsComputer:"Spil mod computeren",backOnline:"Tilbage til onlinebordet",
@@ -410,7 +450,12 @@ const STR={
   rollFor:c=>"Slå for "+c,rollStart:c=>"Slå 1 terning ("+c+")",takeSeat:"Vælg en farve for at slå",gameOver:"Spillet er slut",
   ahead:(l,n)=>"("+l+" er foran med "+n+")",even:"(lige)",you:"du",computer:"computeren",friend:"din ven",
   seatYou:"dig",seatTaken:"optaget",seatOpen:"ledig",seatDevice:"denne enhed",seatComputer:"Computer",
-  modePractice:"Træning mod computeren",modeOnline:(p,w)=>"Online · "+p+" ved bordet · "+w+(w===1?" tilskuer":" tilskuere"),obsNone:"Ingen ser med.",exportGame:"Eksportér spil",ckAsk:"Spil dette spil med ur?",ckNo:"Intet ur",ckProposes:(n,p)=>n+" foreslår et ur: "+p+".",ckAccept:"Accepter",ckDecline:"Afvis",ckWaiting:p=>"Venter på at modstanderen accepterer: "+p+".",
+  modePractice:"Træning mod computeren",modeOnline:(p,w)=>"Online · "+p+" ved bordet · "+w+(w===1?" tilskuer":" tilskuere"),obsNone:"Ingen ser med.",analyseGame:"Analysér spil",anaTitle:"Spilanalyse",anaLoading:"Indlæser GNU Backgammon…",anaRunning:"Analyserer hvert træk og hver doblingsbeslutning…",
+  anaFail:m=>"Analysen kunne ikke køre: "+m,anaNoGame:"Der er intet færdigt spil at analysere.",anaPlayer:"Spiller",anaErrRate:"Fejlrate",anaRating:"Niveau",anaMarks:"Tvivlsom / dårlig / meget dårlig",anaCube:"Doblingsfejl",anaLuck:"Held",
+  anaMistakes:"Træk at kigge på",anaNone:"Ingen fejl værd at nævne. Godt spillet af jer begge!",anaTurn:(n,p,d)=>"Tur "+n+" · "+p+(d?" · "+d:""),
+  anaPlayed:(a,b)=>"Spillede "+a+"; bedst var "+b+".",anaCubeTxt:(a,b)=>"Valgte: "+a+". Bedre: "+b+".",anaDoubtful:"Tvivlsomt",anaBad:"Dårligt",anaVeryBad:"Meget dårligt",
+  anaDownload:"Hent hele analysen",anaAbout:"Analyseret af GNU Backgammon (2-ply). Fejlraten er tabt equity pr. træk i tusindedele point (lavere er bedre). Tab i parentes er i point pr. spil.",
+  cubeNoDouble:"ingen dobling",cubeDouble:"dobl",cubeTake:"tag",cubePass:"afslå",exportGame:"Eksportér spil",ckAsk:"Spil dette spil med ur?",ckNo:"Intet ur",ckProposes:(n,p)=>n+" foreslår et ur: "+p+".",ckAccept:"Accepter",ckDecline:"Afvis",ckWaiting:p=>"Venter på at modstanderen accepterer: "+p+".",
   ckTournament:"Turnering",ckNormal:"Online normal",ckBlitz:"Lyn",ckRelaxed:"Afslappet",ckDesc:(per,bank)=>per+" sek. pr. træk + "+bank+" min. bank",ckAuto:c=>c+" løb tør for tid, så et tilfældigt lovligt træk blev spillet.",ckOutForfeit:"tiden ude taber",ckOutRandom:"tiden ude giver et tilfældigt træk",ckOut3:"3 tilfældige træk, derefter taber tiden ude",timeUp:c=>c+" løb tør for tid.",kindtimeout:"En sejr på tid",obsYou:"dig",watchingMsg:"Du ser med. Vælg Hvid eller Sort for at spille.",watchingFull:"Du ser med.",leaveSeat:"Forlad pladsen",double:"Dobl",take:"Tag imod",drop:"Afvis",doubles:(c,v)=>c+" tilbyder en dobling til "+v+".",takes:(c,v)=>c+" tager imod. Terningen står nu på "+v+".",drops:c=>c+" afviser doblingen.",kinddropped:"Dobling afvist",answerQ:"Tag imod eller afvis?",waitAnswer:c=>"Venter på, at "+c+" svarer.",inviteW:"Inviter bot som Hvid",inviteB:"Inviter bot som Sort",removeBot:"Fjern bot",seatBot:"wildbg-bot",lvlTitle:"Hvor stærkt skal botten spille?",lvl1:"Begynder",lvl2:"Hyggespiller",lvl3:"Stærk",lvl4:"Ekspert",cancel:"Annuller",thisDevice:"denne enhed",botThinking:"Botten tænker…",botFallback:"wildbg-motoren svarede ikke, så botten tog et simpelt reservetræk.",botHere:"Botten spiller fra denne enhed, så hold siden åben.",reconnecting:"Forbinder igen…",connecting:"Forbinder…",
   youWin:"Du vandt!",rxTurning:"Dit vendepunkt",rxTurnTxt:(n,p,b,x)=>"Tur "+n+", du spillede "+p+". Botten foretrak "+b+", ca. "+x+"% bedre vinderchancer.",
   tipHit:"Tip: når du kan slå en brik, vender det ofte spillet.",tipNoHit:"Tip: det er ikke altid rigtigt at slå; nogle gange står du blottet for et modslag.",
@@ -437,7 +482,19 @@ function applyStatic(){try{showMyName()}catch(e){}
   document.documentElement.lang=lang==="da"?"da":"en-AU";
   document.querySelectorAll("[data-t]").forEach(el=>{el.textContent=t(el.dataset.t)});
   document.title=t("title");
+  try{fsSync()}catch(e){}
+  {const b=document.getElementById("invite");b.title=t("invite");b.setAttribute("aria-label",t("invite"))}
 }
+// Full-screen button (for tablets with no F11 key); hidden where the browser cannot do it
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function fsSync(){const b=document.getElementById("fsBtn");if(!b)return;const d=document.documentElement;
+  b.hidden=!(d.requestFullscreen||d.webkitRequestFullscreen)||!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+  const on=!!fsEl(),lbl=t(on?"fsExit":"fsEnter");b.title=lbl;b.setAttribute("aria-label",lbl);
+  document.getElementById("fsIcon").setAttribute("d",on?"M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5":"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5")}
+document.getElementById("fsBtn").addEventListener("click",()=>{const d=document.documentElement;
+  if(fsEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else{const r=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);if(r&&r.catch)r.catch(()=>{})}});
+document.addEventListener("fullscreenchange",fsSync);document.addEventListener("webkitfullscreenchange",fsSync);
 function setLang(l){lang=l;try{localStorage.setItem("bg-lang",l)}catch(e){}document.getElementById("langPick").hidden=true;applyStatic();applyTracker();render();if(!myName)askName()}
 
 function mine(c){return mode==="ai"?c==="w":(local||S.seats[c]===me)}
@@ -650,7 +707,7 @@ function buildRecord(n,finished){
     return String(id).startsWith("bot:")?"wildbg bot (level "+botLevelOf(id)+")":(id===me?myName:(n.names&&n.names[id]))||"Guest"};
   const rec={id:n.id,room,started:n.started||null,finished:finished||n.finishedAt||new Date().toISOString(),
     mode:mode==="ai"?"practice vs computer":mode==="online"?"online":"pass-and-play",
-    players:{white:who("w"),black:who("b")},winner:n.winner==="w"?"white":"black",result:n.kind||"single",points:n.points||1,
+    players:{white:who("w"),black:who("b")},ids:{white:seatsWere.w||null,black:seatsWere.b||null},winner:n.winner==="w"?"white":"black",result:n.kind||"single",points:n.points||1,
     borneOff:{white:n.off.w,black:n.off.b},clock:n.clock?n.clock.preset:null,
     moves:(n.moves||[]).map(t=>(t.p==="w"?"W ":"B ")+t.dice.join("-")+": "+(t.play.length?t.play.join(" "):"no move"))};
   rec.mat=matFile(n,rec);
@@ -897,14 +954,53 @@ function fillScores(){
     const cells=[(i+1)+". "+(k==="bot"?botLabel("bot:#4"):/^bot\d$/.test(k)?botLabel("bot:#"+k.slice(3)):(k===me&&myName?myName:r.name||t("guest")))+(k===me?" ("+t("seatYou")+")":""),r.pts,r.won,r.played];
     cells.forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j)td.className="num";tr.append(td)});tb.append(tr)});
 }
-function showMyName(){const el=document.getElementById("myNameTag");el.textContent=myName;el.hidden=!myName;el.title=t("changeName")}
-document.getElementById("myNameTag").onclick=()=>askName();
+const pinnedName=()=>{try{return localStorage.getItem("bg-pinned")||""}catch(e){return ""}};
+function showMyName(){const el=document.getElementById("myNameTag");el.textContent=(myName.trim()[0]||"?").toUpperCase();el.hidden=!myName;el.title=myName;el.setAttribute("aria-label",myName);
+  const pinned=pinnedName()&&pinnedName().toLowerCase()===myName.toLowerCase();
+  document.getElementById("acctName").textContent=myName;
+  document.getElementById("acctPin").textContent=t(pinned?"pinOn":"pinOff");
+  document.getElementById("acctPinBtn").textContent=t(pinned?"pinOther":"pinSet")}
+const acctBox=document.getElementById("acct"),acctBtn=document.getElementById("myNameTag");
+function closeAcct(){acctBox.hidden=true;acctBtn.setAttribute("aria-expanded","false")}
+acctBtn.onclick=e=>{e.stopPropagation();const open=acctBox.hidden;try{closePrefs()}catch(x){}acctBox.hidden=!open;acctBtn.setAttribute("aria-expanded",String(open))};
+document.addEventListener("click",e=>{if(!acctBox.hidden&&!acctBox.contains(e.target))closeAcct()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!acctBox.hidden){closeAcct();acctBtn.focus()}});
+document.getElementById("acctRename").onclick=()=>{closeAcct();askName()};
+document.getElementById("acctPinBtn").onclick=()=>{closeAcct();askName();setTimeout(()=>document.getElementById("pinInput").focus(),80)};
+document.getElementById("acctGames").onclick=async()=>{closeAcct();const box=document.getElementById("gamesBody"),pan=document.getElementById("gamesPanel");
+  box.textContent=t("gamesLoading");pan.hidden=false;let list=[];
+  try{list=await (await fetch("/api/player/"+encodeURIComponent(me)+"/games")).json()}catch(e){}
+  box.textContent="";
+  const pinned=pinnedName()&&pinnedName().toLowerCase()===myName.toLowerCase();
+  if(!pinned){const p=document.createElement("p");p.className="prefs-note";p.textContent=t("gamesNote");box.append(p)}
+  if(!list.length){const p=document.createElement("p");p.textContent=t("gamesNone");box.append(p);return}
+  for(const g of list){const iw=g.white_id===me,won=(g.winner==="white")===iw,opp=iw?g.black_name:g.white_name;
+    const row=document.createElement("p");row.style.margin="6px 0";
+    const d=new Date(g.finished);
+    row.append((won?"✓ "+t("gWon"):"✗ "+t("gLost"))+(g.points>1?" ("+g.points+")":"")+" "+t("gVs")+" "+(opp||"?")+" · "+d.toLocaleDateString(lang==="da"?"da-DK":"en-AU")+" · ");
+    const r=document.createElement("a");r.href="/backgammon/?room="+encodeURIComponent(g.room);r.textContent=t("gRoom")+" "+g.room;row.append(r);
+    if(g.has_file){const a=document.createElement("a");a.href="/api/room/"+encodeURIComponent(g.room)+"/game/"+encodeURIComponent(g.id)+".mat";a.textContent=t("gFile");row.append(" · ",a)}
+    box.append(row)}};
+document.getElementById("gamesClose").onclick=()=>{document.getElementById("gamesPanel").hidden=true};
+document.getElementById("acctOut").onclick=()=>{closeAcct();
+  try{localStorage.removeItem("bg-player");localStorage.removeItem("bg-name");localStorage.removeItem("bg-pinned")}catch(e){}
+  me=playerId();myName="";showMyName();send({type:"hello",player:me,name:""});render();askName()};
 function askName(){
   const box=document.getElementById("nameInput");box.value=myName;document.getElementById("namePick").hidden=false;
   setTimeout(()=>box.focus(),50);
 }
-function saveName(){
+async function saveName(){
   let v=document.getElementById("nameInput").value.trim().replace(/\s+/g," ").slice(0,20);
+  const pinEl=document.getElementById("pinInput"),pin=pinEl.value.trim(),pm=document.getElementById("pinMsg");pm.hidden=true;
+  const say=m=>{pm.textContent=m;pm.hidden=false};
+  if(!pin&&pinnedName()&&pinnedName().toLowerCase()!==v.toLowerCase()&&pinnedName().toLowerCase()===myName.toLowerCase())return say(t("pinRename"));
+  if(pin){
+    if(!/^\d{4}$/.test(pin)||!v)return say(t("pinBad"));
+    let r,j;try{r=await fetch("/api/player",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:v,pin,player:me})});j=await r.json()}catch(e){return say(t("pinOffline"))}
+    if(r.status===403)return say(t("pinWrong"));if(r.status===429)return say(t("pinLocked",j.wait||10));if(!r.ok||!j.player)return say(t("pinOffline"));
+    v=j.name||v;pinEl.value="";try{localStorage.setItem("bg-pinned",v)}catch(e){}
+    if(j.player!==me){me=j.player;try{localStorage.setItem("bg-player",me)}catch(e){}}
+  }
   if(!v)v=t("guest")+" "+String(me||"").slice(-3).toUpperCase();
   myName=v;try{localStorage.setItem("bg-name",v)}catch(e){}
   document.getElementById("namePick").hidden=true;showMyName();
@@ -1446,13 +1542,17 @@ document.addEventListener("click",e=>{const w=document.getElementById("modeWrap"
 // that player's own device lets the bot play the move for them. Both players must agree before a game.
 // out: what happens when the bank runs out. "forfeit" loses the game; "random" plays a random legal move (never an advantage);
 // "random3" plays random moves for the first three timeouts, and the fourth loses the game.
+// Server time: each device learns its offset from the room server, so clocks agree across devices.
+let srvOffset=0,srvRtt=1e9;const srvNow=()=>Date.now()+srvOffset;
+function syncClock(){send({type:"ping",t:Date.now()})}
+setInterval(()=>{if(connected)syncClock()},60000);
 const CLOCKS={tournament:{per:12,bank:240,k:"ckTournament",out:"forfeit"},normal:{per:10,bank:120,k:"ckNormal",out:"random3"},
   blitz:{per:8,bank:60,k:"ckBlitz",out:"random"},relaxed:{per:30,bank:300,k:"ckRelaxed",out:"random"}};
 const ckLabel=id=>{const c=CLOCKS[id];return t(c.k)+" ("+t("ckDesc",c.per,c.bank/60)+"; "+t(c.out==="forfeit"?"ckOutForfeit":c.out==="random3"?"ckOut3":"ckOutRandom")+")"};
 function ckRunner(st){if(!st.clock||st.winner||st.opening)return null;return st.offer?opp(st.offer.from):st.turn}
 function clockAccount(n){
   if(!n.clock)return;
-  const now=Date.now(),before=ckRunner(S)&&S.clock&&S.clock.t0?ckRunner(S):null,after=ckRunner(n);
+  const now=srvNow(),before=ckRunner(S)&&S.clock&&S.clock.t0?ckRunner(S):null,after=ckRunner(n);
   if(before&&S.clock&&n.clock&&before!==after){
     const over=Math.max(0,now-S.clock.t0-n.clock.per*1000)/1000;
     n.clock=Object.assign({},n.clock,{bank:Object.assign({},n.clock.bank,{[before]:Math.max(0,(S.clock.bank[before]||0)-over)})});
@@ -1464,7 +1564,7 @@ function ckLeft(c){ // [free seconds left, bank left]
   const k=S.clock;if(!k)return [0,0];const bank=k.bank[c]||0;
   if(ckRunner(S)!==c)return [0,bank];
   if(!k.t0)return [k.per,bank]; // clock not started yet
-  const el=(Date.now()-k.t0)/1000;return el<k.per?[k.per-el,bank]:[0,Math.max(0,bank-(el-k.per))];
+  const el=(srvNow()-k.t0)/1000;return el<k.per?[k.per-el,bank]:[0,Math.max(0,bank-(el-k.per))];
 }
 const fmtT=x=>{x=Math.max(0,Math.ceil(x));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
 function drawClock(){
@@ -1479,8 +1579,12 @@ function drawClock(){
 let ckAutoBusy=false;
 async function clockCheck(){
   drawClock();
-  const c=ckRunner(S);if(!c||ckAutoBusy||mode!=="online"||!mine(c)||isBot(c))return;
+  const c=ckRunner(S);if(!c||ckAutoBusy||mode!=="online"||!connected||isBot(c))return;
   const [free,bank]=ckLeft(c);if(free>0||bank>0)return;
+  // The timed-out player's own device acts at once; if it has gone quiet, the opponent's device steps in
+  // after 3 s, then any observer after 6 s, so a closed tab can't stall the game.
+  if(!mine(c)){const over=(srvNow()-S.clock.t0)/1000-S.clock.per-(S.clock.bank[c]||0);
+    const wait=myColor()?3:6;if(over<wait)return}
   ckAutoBusy=true;
   try{
     let out=(CLOCKS[S.clock.preset]||{}).out||"random";
@@ -1522,6 +1626,98 @@ function drawClockAsk(){
   box.append(opts);
 }
 document.getElementById("exportGame").onclick=exportGame;
+// ---------- Game analysis by GNU Backgammon (runs in a Web Worker, loaded only when asked for) ----------
+let gbWorker=null,gbSeq=0;const gbJobs=new Map();
+function gnubg(){
+  if(!gbWorker){gbWorker=new Worker("gnubg-worker.js");
+    gbWorker.onmessage=e=>{const m=e.data,j=gbJobs.get(m.id);if(!j)return;if(m.kind==="progress")j.progress(m.note);else{gbJobs.delete(m.id);if(m.kind==="done")j.resolve(m);else{j.reject(new Error(m.message));gbWorker.terminate();gbWorker=null}}}; // a failed run can leave the engine stopped: start fresh next time
+    gbWorker.onerror=e=>{gbJobs.forEach(j=>j.reject(new Error(e.message||"worker failed")));gbJobs.clear();gbWorker=null}}
+  return gbWorker;
+}
+function gbAnalyse(mat,progress){return new Promise((resolve,reject)=>{const id=++gbSeq;gbJobs.set(id,{resolve,reject,progress});gnubg().postMessage({id,kind:"analyse",mat,plies:2})})}
+// Read gnubg's text export: one entry per checker play or cube decision, with the equity lost.
+// gnubg names each player from the .mat header (Player 1 = White, Player 2 = Black); older imports fell back to "gnubg" (White) and "somebody" (Black).
+function parseAnalysis(text,names){
+  const wn=names&&names.w,bn=names&&names.b;
+  const who=h=>{if(wn&&h.startsWith(wn+" "))return["w",h.slice(wn.length+1)];if(bn&&h.startsWith(bn+" "))return["b",h.slice(bn.length+1)];
+    const r=/^(\S+) (.*)$/.exec(h)||["",h,""];return[r[1]==="gnubg"?"w":"b",r[2]]};
+  const out=[];
+  text.split(/\nMove number \d+:\s+/).slice(1).forEach(blk=>{
+    const head=blk.split("\n")[0];let m;
+    const eq={};blk.replace(/^\s*\d\. (No double|No redouble|Double, take|Double, pass|Redouble, take|Redouble, pass)\s+([+-]\d+\.\d+)/gm,(_,k,v)=>{eq[k.replace("Redouble","Double").replace("No redouble","No double")]=+v});
+    const ND=eq["No double"],DT=eq["Double, take"],DP=eq["Double, pass"],haveCube=ND!=null&&DT!=null&&DP!=null;
+    const best=haveCube?Math.max(ND,Math.min(DT,DP)):null,bestName=haveCube?(best===ND?"cubeNoDouble":"cubeDouble"):null;
+    const [c,rest]=who(head);
+    if((m=/^to play (\d)(\d)/.exec(rest))){
+      if(haveCube&&best-ND>=0.04)out.push({kind:"cube",c,loss:best-ND,chose:"cubeNoDouble",better:"cubeDouble"});
+      const lines=blk.split("\n"),pi=lines.findIndex(l=>/^\*\s+\d+\./.test(l)),b1=lines.find(l=>/^[* ]\s+1\./.test(l));
+      const play=x=>x?x.replace(/^[* ]\s+\d+\.\s+Cubeful \d-ply\s+/,"").replace(/\s+Eq\..*$/,"").trim():"";
+      let loss=0;if(pi>=0){const r=/\(\s*([+-]\d+\.\d+)\)\s*$/.exec(lines[pi]);if(r)loss=-+r[1]}
+      out.push({kind:"move",c,dice:m[1]+m[2],loss:Math.max(0,loss),played:pi>=0?play(lines[pi]):"",best:play(b1)});
+    }else if(/^on roll, cube decision\?/.test(rest)){
+      if(haveCube&&best-ND>=0.04)out.push({kind:"cube",c,loss:best-ND,chose:"cubeNoDouble",better:"cubeDouble"});
+    }else if(/^doubles/.test(rest)&&haveCube){
+      const doubler=c,taker=doubler==="w"?"b":"w";
+      if(/^\* \S+ doubles/m.test(blk)||true){const l=best-Math.min(DT,DP);if(l>=0.04)out.push({kind:"cube",c:doubler,loss:l,chose:"cubeDouble",better:"cubeNoDouble"})}
+      const took=/^\* \S+ accepts/m.test(blk),passed=/^\* \S+ (rejects|passes|declines)/m.test(blk);
+      if(took&&DT-DP>=0.04)out.push({kind:"cube",c:taker,loss:DT-DP,chose:"cubeTake",better:"cubePass"});
+      if(passed&&DP-DT>=0.04)out.push({kind:"cube",c:taker,loss:DP-DT,chose:"cubePass",better:"cubeTake"});
+    }
+  });
+  return out;
+}
+// gnubg's fixed rating and luck labels, in Danish when the page is in Danish
+const GB_DA={"awful":"Elendig!","beginner":"Begynder","casual player":"Hyggespiller","intermediate":"Øvet","advanced":"Avanceret","expert":"Ekspert",
+  "world class":"Verdensklasse","supernatural":"Overnaturlig","go to bed":"Gå i seng!","bad dice, man":"Dårlige terninger, mand!","none":"Ingen",
+  "good dice, man":"Gode terninger, mand!","go to las vegas":"Tag til Las Vegas!"};
+function gbLabel(x){if(lang!=="da")return x;const k=String(x).trim().replace(/!+$/,"").toLowerCase();return GB_DA[k]||x}
+function parseStats(stats){
+  const row=lbl=>{const l=stats.split("\n").find(x=>x.trim().startsWith(lbl));if(!l)return null;const parts=l.slice(lbl.length).trim().split(/\s{2,}/).filter(x=>!x.startsWith("("));return parts}; // drop the bracketed per-game figures
+  return {rate:row("Error rate mEMG (Points)"),rating:row("Overall rating")||row("Chequerplay rating"),luck:row("Luck rating"),
+    cubeTotal:["Missed doubles below CP","Missed doubles above CP","Wrong doubles below DP","Wrong doubles above TG","Wrong takes","Wrong passes"].map(row)};
+}
+async function analyseGame(){
+  const panel=document.getElementById("anaPanel"),body=document.getElementById("anaBody");panel.hidden=false;body.innerHTML="";
+  const msg=(txt,cls)=>{const p_=document.createElement("p");if(cls)p_.className=cls;p_.textContent=txt;body.append(p_);return p_};
+  if(!S.winner&&!(S.moves&&S.moves.length)){msg(t("anaNoGame"));return}
+  const status=msg(t("anaLoading")),bar=document.createElement("div");bar.className="bar";bar.innerHTML="<i></i>";body.append(bar);
+  const rec=buildRecord(S);
+  try{
+    const r=await gbAnalyse(rec.mat,note=>{status.textContent=t(note==="analyse"?"anaRunning":"anaLoading");bar.firstChild.style.width=note==="analyse"?"60%":"25%"});
+    body.innerHTML="";renderAnalysis(body,r,rec);
+  }catch(e){body.innerHTML="";msg(t("anaFail",e.message))}
+}
+const q_=x=>String(x).replace(/"/g,"'"); // same quote-swap matFile uses in the header
+function renderAnalysis(body,r,rec){
+  const names={w:rec.players.white,b:rec.players.black},items=parseAnalysis(r.text,{w:q_(rec.players.white),b:q_(rec.players.black)}),st=parseStats(r.stats);
+  const tbl=document.createElement("table"),hr=document.createElement("tr");
+  [t("anaPlayer"),t("anaErrRate"),t("anaRating"),t("anaMarks"),t("anaCube"),t("anaLuck")].forEach((h,i)=>{const th=document.createElement("th");th.textContent=h;if(i===1||i===3||i===4)th.className="num";hr.append(th)});tbl.append(hr);
+  ["w","b"].forEach((c,ci)=>{const tr=document.createElement("tr");
+    const mine=items.filter(x=>x.c===c&&x.kind==="move"),cnt=lo=>mine.filter(x=>x.loss>=lo&&(lo===0.16||x.loss<(lo===0.04?0.08:0.16))).length;
+    const cube=items.filter(x=>x.c===c&&x.kind==="cube").length;
+    const pick=a=>a&&a[ci]!=null?gbLabel(a[ci].replace(/\s*\(.*\)$/,"").replace(/^-(?=\d)/,"")):"–"; // gnubg writes losses as negatives
+    [names[c],pick(st.rate),pick(st.rating),cnt(0.04)+" / "+cnt(0.08)+" / "+cnt(0.16),String(cube),pick(st.luck)].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===1||i===3||i===4)td.className="num";tr.append(td)});tbl.append(tr)});
+  body.append(tbl);
+  const h=document.createElement("b");h.textContent=t("anaMistakes");body.append(h);
+  // put each flagged item against our own turn numbers
+  const dm=(S.moves||[]).filter(m=>m.dice&&m.dice.length===2);let k=0;
+  items.forEach(x=>{if(x.kind==="move"){x.turn=dm[k]?turnOf(dm[k]):0;k++}else x.turn=dm[k]?turnOf(dm[k]):(dm[k-1]?turnOf(dm[k-1]):0)});
+  const flagged=items.filter(x=>x.loss>=0.04);
+  if(!flagged.length){const p_=document.createElement("p");p_.textContent=t("anaNone");body.append(p_)}
+  flagged.forEach(x=>{const d=document.createElement("div");d.className="err";
+    const sev=x.loss>=0.16?["anaVeryBad","g-vbad"]:x.loss>=0.08?["anaBad","g-bad"]:["anaDoubtful","g-dub"];
+    const tag=document.createElement("span");tag.className="tag "+sev[1];tag.textContent=t(sev[0]);
+    const what=document.createElement("span");what.textContent=x.turn?t("anaTurn",x.turn,names[x.c],x.kind==="move"?x.dice:""):names[x.c]+(x.kind==="move"?" · "+x.dice:"");
+    const amt=document.createElement("span");amt.className="num";amt.textContent="(−"+x.loss.toFixed(3)+")";
+    const sub=document.createElement("span");sub.className="sub";sub.textContent=x.kind==="move"?t("anaPlayed",x.played,x.best):t("anaCubeTxt",t(x.chose),t(x.better));
+    d.append(tag,what,amt,sub);body.append(d)});
+  const about=document.createElement("p");about.className="note";about.textContent=t("anaAbout");body.append(about);
+  const dl=document.createElement("button");dl.textContent=t("anaDownload");dl.onclick=()=>{const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([r.stats+"\n\n"+r.text],{type:"text/plain"}));a.download="smukkegammon-analysis-"+(room||"game")+".txt";document.body.append(a);a.click();setTimeout(()=>a.remove(),1000)};
+  body.append(dl);
+}
+document.getElementById("analyseGame").onclick=analyseGame;
+document.getElementById("anaClose").onclick=()=>{document.getElementById("anaPanel").hidden=true};
 function renderPipChart(){
   const box=document.getElementById("pcBars");if(!box)return;
   const pos=S.posHist||[];
@@ -1612,8 +1808,9 @@ let retry=0;
 function connect(){
   const proto=location.protocol==="https:"?"wss:":"ws:";
   ws=new WebSocket(proto+"//"+location.host+"/api/room/"+room+"/ws");
-  ws.onopen=()=>{retry=0;connected=true;send({type:"hello",player:me,name:myName});if(mode!=="ai")mode="online";render()};
+  ws.onopen=()=>{retry=0;connected=true;send({type:"hello",player:me,name:myName});syncClock();setTimeout(syncClock,1500);if(mode!=="ai")mode="online";render()};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.type==="pong"){const now=Date.now(),rtt=now-m.t;if(rtt<srvRtt*1.5||rtt<300){srvRtt=Math.min(srvRtt,rtt);srvOffset=m.now+rtt/2-now}return}
     if(m.type==="presence"){peers=m.players.length;peerIds=m.players;peerNames=m.names||{};render();return}
     if(m.type==="analysis"){takeShared(m);return}
     if(m.type!=="state")return;
@@ -1639,9 +1836,10 @@ let peers=0,peerIds=[];
 me=playerId();room=roomCode();local=false;
 document.getElementById("roomCode").textContent=room;
 document.getElementById("invite").onclick=async()=>{const link=location.origin+"/backgammon/?room="+room+"&join=1";
-  try{await navigator.clipboard.writeText(link);document.getElementById("invite").textContent=t("copied")}
+  try{await navigator.clipboard.writeText(link);invTip(t("copied"))}
   catch(e){prompt(t("copyPrompt"),link)}
-  setTimeout(()=>document.getElementById("invite").textContent=t("invite"),2000)};
+  };
+function invTip(m){let d=document.getElementById("invTip");if(!d){d=document.createElement("div");d.id="invTip";d.className="invtip";d.setAttribute("role","status");document.body.append(d)}d.textContent=m;d.hidden=false;clearTimeout(invTip.h);invTip.h=setTimeout(()=>d.hidden=true,2000)}
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 document.getElementById("offBtn").onclick=e=>{e.stopPropagation();prefs.off=prefs.off==="stack"?"number":"stack";
   try{localStorage.setItem("bg-prefs",JSON.stringify(prefs))}catch(x){}applyPrefs();render()};
@@ -1654,6 +1852,10 @@ applyStatic();
 if(!STR[lang]||askLanguage)document.getElementById("langPick").hidden=false;
 else if(!myName)askName();
 document.getElementById("nameForm").addEventListener("submit",e=>{e.preventDefault();saveName()});
+// Cancel: close the box and keep things exactly as they were
+function cancelName(){document.getElementById("namePick").hidden=true;document.getElementById("pinInput").value="";document.getElementById("pinMsg").hidden=true}
+document.getElementById("nameCancel").onclick=cancelName;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.getElementById("namePick").hidden)cancelName()});
 // ---------- Preferences: each viewer's own, kept on this device ----------
 function applyTracker(){applyPrefs()}
 const BOARDS=["wood","danish","modern","flat"],BLABEL={wood:"bsWood",danish:"bsDanish",modern:"bsModern",flat:"bsFlat"};
@@ -1675,10 +1877,10 @@ document.querySelectorAll("[data-pref]").forEach(b=>b.addEventListener("change",
   prefs[b.dataset.pref]=b.checked;try{localStorage.setItem("bg-prefs",JSON.stringify(prefs))}catch(e){}applyPrefs();render()}));
 const gear=document.getElementById("gear"),prefsBox=document.getElementById("prefs");
 function closePrefs(){prefsBox.hidden=true;gear.setAttribute("aria-expanded","false")}
-gear.onclick=e=>{e.stopPropagation();const open=prefsBox.hidden;prefsBox.hidden=!open;gear.setAttribute("aria-expanded",String(open))};
+gear.onclick=e=>{e.stopPropagation();try{closeAcct()}catch(x){}const open=prefsBox.hidden;prefsBox.hidden=!open;gear.setAttribute("aria-expanded",String(open))};
 document.addEventListener("click",e=>{if(!prefsBox.hidden&&!prefsBox.contains(e.target))closePrefs()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!prefsBox.hidden){closePrefs();gear.focus()}});
-document.getElementById("nameChange").onclick=()=>{closePrefs();askName()};
+
 applyPrefs();
 const gtip=document.createElement("div");gtip.className="gtip";gtip.hidden=true;document.body.append(gtip);
 document.getElementById("pcBars").addEventListener("click",e=>{
