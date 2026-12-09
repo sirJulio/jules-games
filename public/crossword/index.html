@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daily Crossword · jdunne.au</title>
+<link rel="icon" href="/icons/crossword.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/crossword-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/crossword-180.png">
+<meta name="description" content="A new quick crossword every day, the same for everyone. Australian spelling, family-friendly clues, and a daily scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: header and status, the clue bar, the 11×11 grid, tools, then the clue lists (beside the grid on wide screens).
+   On touch screens an on-screen keyboard sits at the bottom so the phone's own keyboard never covers the grid. */
+:root{
+  --bg:#eef0ec; --fg:#1d2420; --muted:#5d6a62; --panel:#ffffff; --line:#d5dbd6; --accent:#2f5d4a; --onAccent:#fff;
+  --cell:#fffdf7; --block:#1d2420; --word:#cfe3d7; --sel:#f5cf5a; --entry:#1d2420; --bad:#b3261e; --reveal:#2a6fb0; --done:#9aa79f;
+  --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141917; --fg:#e7ece8; --muted:#9aa79f; --panel:#1e2421; --line:#2c3530; --accent:#6fb393; --onAccent:#0e1311;
+  --cell:#1f2622; --block:#060807; --word:#2b4338; --sel:#8a6d1c; --entry:#f1f4f2; --bad:#ff8a80; --reveal:#7fb8ec; --done:#6b776f; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-highlight-color:transparent;
+  padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:12px}
+header{display:grid;gap:4px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.top > div{display:flex;gap:2px}
+.back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}
+h1{font-family:var(--display);font-size:clamp(1.6rem,5vw,2.1rem);margin:0;line-height:1.1}
+.status{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.status b{color:var(--fg);font-weight:600}
+.short{display:none}
+@media (pointer:coarse){.short{display:inline}}
+button{font:600 .9rem var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+button.ghost{background:transparent;border-color:transparent;padding:6px 8px;color:var(--muted)}
+button.ghost:hover{color:var(--fg)}
+button.linkish{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font-weight:600}
+
+.game{display:grid;gap:14px;align-items:start}
+@media (min-width:900px){.game{grid-template-columns:minmax(0,560px) minmax(0,1fr)}}
+.play{display:grid;gap:10px;min-width:0}
+
+.cluebar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;background:var(--word);border-radius:10px;padding:6px;min-height:58px}
+.cluebar button{background:transparent;border:0;font-size:1.3rem;padding:6px 10px;color:var(--fg)}
+#clueText{font-size:1rem;line-height:1.3}
+#clueText b{font-weight:700;margin-right:6px}
+
+.gridwrap{container-type:inline-size}
+.grid{display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(11,1fr);aspect-ratio:1;background:var(--block);border:2px solid var(--block);gap:1px;border-radius:4px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;outline:none}
+.c{position:relative;background:var(--cell);display:grid;place-items:center;font:600 5.4cqi/1 var(--body);color:var(--entry);cursor:pointer;min-width:0;min-height:0;text-transform:uppercase}
+.c.b{background:var(--block);cursor:default}
+.c.w{background:var(--word)}
+.c.s{background:var(--sel)}
+.c .n{position:absolute;top:4%;left:6%;font:500 2.1cqi/1 var(--body);color:var(--muted)}
+.c.s .n,.c.w .n{color:var(--fg)}
+.c.bad{color:var(--bad)}
+.c.bad::after{content:"";position:absolute;left:12%;right:12%;top:50%;border-top:2px solid var(--bad);transform:rotate(-35deg)}
+.c.rev{color:var(--reveal)}
+.c.rev::before{content:"";position:absolute;right:0;top:0;border-style:solid;border-width:0 2.2cqi 2.2cqi 0;border-color:transparent var(--reveal) transparent transparent}
+.grid.solved .c:not(.b){animation:pop .5s ease both}
+@keyframes pop{40%{transform:scale(1.1)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.grid.solved .c:not(.b){animation:none}}
+.cover{display:grid;place-items:center;align-content:center;gap:12px;aspect-ratio:1;background:var(--panel);border:2px solid var(--block);border-radius:4px;text-align:center;padding:16px}
+.cover h2{font-family:var(--display);margin:0;font-size:1.5rem}
+.cover p{margin:0;color:var(--muted)}
+
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tools button{padding:8px 4px;font-size:.8rem;color:var(--muted)}
+.tools button b{display:block;color:var(--fg);font-size:.9rem}
+
+.kb{display:none;gap:6px}
+/* Phones and tablets: keyboard straight under the grid, tools after it, and a tighter header so it all fits on screen. */
+@media (pointer:coarse){.kb{display:grid;order:3}.tools{order:4}
+  body{padding-top:max(8px,env(safe-area-inset-top,0px))}
+  .wrap{gap:8px} h1{font-size:1.35rem} .long{display:none} .status{font-size:.82rem;gap:2px 10px} .status button{padding:2px 6px}
+  .play{gap:6px} .cluebar{min-height:46px;padding:2px} .cluebar button{padding:4px 8px} #clueText{font-size:.95rem} .kb{gap:5px} .kb button{padding:9px 0}
+  .gridwrap{width:min(100%,max(240px,calc(100dvh - 300px)));justify-self:center}}
+.kb div{display:flex;gap:4px;justify-content:center}
+.kb button{flex:1 1 0;max-width:44px;padding:11px 0;font-size:1.05rem;font-weight:600;border-radius:7px}
+.kb button.wide{max-width:72px;flex:1.6 1 0;font-size:.85rem}
+
+.lists{display:grid;gap:14px}
+@media (min-width:600px){.lists{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){.lists{max-height:calc(100vh - 140px);overflow:hidden}.lists section{overflow-y:auto}}
+.lists h2{font-family:var(--display);font-size:1.15rem;margin:0 0 6px;position:sticky;top:0;background:var(--bg);padding:2px 0}
+.lists ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.lists li{display:grid;grid-template-columns:2.2em 1fr;padding:6px 8px;border-radius:8px;cursor:pointer;line-height:1.3}
+.lists li b{font-weight:700}
+.lists li span small{color:var(--muted);white-space:nowrap}
+.lists li:hover{background:var(--panel)}
+.lists li.on{background:var(--word)}
+.lists li.cross{box-shadow:inset 3px 0 0 var(--accent)}
+.lists li.full{color:var(--done)}
+.lists li.full b{color:var(--done)}
+.foot{color:var(--muted);font-size:.82rem;margin:0}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:20px;width:min(440px,calc(100vw - 32px));box-shadow:0 18px 48px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(10,14,12,.45)}
+dialog h2{font-family:var(--display);margin:0 0 12px;font-size:1.4rem}
+dialog p{margin:0 0 12px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.choices{display:grid;gap:8px}
+.choices button{text-align:left}
+.line{display:flex;gap:8px}
+.line input{flex:1;font:1rem var(--body);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);min-width:0}
+.big{font-family:var(--display);font-size:2.2rem;color:var(--fg);margin:0 0 4px}
+.sb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
+.sb th{font-size:.75rem;color:var(--muted);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.sb td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.sb .num{text-align:right}
+.sb .rank{width:2.2em;color:var(--muted)}
+.sb tr.me td{background:var(--word);font-weight:600}
+.sb tr.gap td{border-bottom:0;padding:2px;color:var(--muted);text-align:center}
+.sbwrap{max-height:min(55vh,460px);overflow-y:auto}
+.past{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;max-height:55vh;overflow-y:auto}
+.past button{font-weight:500;text-align:left;display:grid;gap:2px}
+.past button small{color:var(--muted);font-weight:400}
+.past button.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px);text-align:center}
+.banner{background:var(--sel);color:var(--fg);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <a class="back" href="/">← Games</a>
+      <div>
+        <button class="ghost" type="button" id="pastBtn">Past puzzles</button>
+        <button class="ghost" type="button" id="scoresBtn">Scoreboard</button>
+        <button class="ghost" type="button" id="helpBtn" aria-label="How to play">?</button>
+      </div>
+    </div>
+    <h1>Daily Crossword</h1>
+    <div class="status"><span id="title">Loading today’s puzzle…</span><span>⏱ <b id="timer">0:00</b></span><button class="ghost" type="button" id="pauseBtn">Pause</button></div>
+  </header>
+
+  <div class="banner" id="newDay" hidden><span>A new puzzle is out.</span><button class="primary" type="button" id="newDayBtn">Play today’s</button></div>
+
+  <div class="game">
+    <div class="play">
+      <div class="cluebar">
+        <button type="button" id="prevClue" aria-label="Previous clue">‹</button>
+        <div id="clueText" aria-live="polite"></div>
+        <button type="button" id="nextClue" aria-label="Next clue">›</button>
+      </div>
+      <div class="gridwrap">
+        <div class="grid" id="grid" tabindex="0" aria-label="Crossword grid. Type letters; arrow keys move; space switches across and down."></div>
+        <div class="cover" id="cover" hidden><h2 id="coverTitle">Paused</h2><p id="coverText">The clock has stopped.</p><button class="primary" type="button" id="resumeBtn">Carry on</button></div>
+      </div>
+      <div class="tools">
+        <button type="button" id="checkWord"><b>Check</b>word</button>
+        <button type="button" id="checkAll"><b>Check</b>grid</button>
+        <button type="button" id="revealBtn"><b>Reveal</b>…</button>
+        <button type="button" id="clearBtn"><b>Clear</b>…</button>
+      </div>
+      <div class="kb" id="kb" aria-hidden="true"></div>
+    </div>
+    <div class="lists">
+      <section><h2>Across</h2><ol id="across"></ol></section>
+      <section><h2>Down</h2><ol id="down"></ol></section>
+    </div>
+  </div>
+  <p class="foot">A new puzzle every day at midnight Perth time, the same for everyone. Original clues, Australian spelling.</p>
+</div>
+
+<dialog id="revealDlg">
+  <h2>Reveal</h2>
+  <p>Revealed answers show in blue. A puzzle with reveals can’t go on the scoreboard.</p>
+  <div class="choices">
+    <button type="button" data-r="letter">Reveal this letter</button>
+    <button type="button" data-r="word">Reveal this word</button>
+    <button type="button" data-r="all">Reveal the whole puzzle</button>
+  </div>
+  <div class="row"><button type="button" class="ghost" data-close>Cancel</button></div>
+</dialog>
+
+<dialog id="clearDlg">
+  <h2>Clear</h2>
+  <div class="choices">
+    <button type="button" data-c="word">Clear this word</button>
+    <button type="button" data-c="bad">Clear the wrong letters</button>
+    <button type="button" data-c="all">Clear the whole grid</button>
+  </div>
+  <div class="row"><button type="button" class="ghost" data-close>Cancel</button></div>
+</dialog>
+
+<dialog id="doneDlg">
+  <h2 id="doneTitle">Solved!</h2>
+  <p class="big" id="doneTime"></p>
+  <p id="doneText"></p>
+  <div id="submitBox" hidden>
+    <p id="submitMsg"></p>
+    <form class="line" id="nameForm" hidden><input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name for the scoreboard"><button class="primary" type="submit">Add my time</button></form>
+  </div>
+  <div class="row"><button type="button" id="shareBtn">Share result</button><button type="button" class="primary" data-close>Done</button></div>
+</dialog>
+
+<dialog id="scoresDlg">
+  <h2 id="sbTitle">Today’s scoreboard</h2>
+  <div class="sbwrap" id="sbBody"></div>
+  <p class="foot" id="sbNote" style="margin-top:8px"></p>
+  <div class="row"><button type="button" class="primary" data-close>Close</button></div>
+</dialog>
+
+<dialog id="pastDlg">
+  <h2>Past puzzles</h2>
+  <p>Every day’s crossword stays here. Ticks show the ones you’ve finished on this device.</p>
+  <div class="past" id="pastList"></div>
+  <div class="row"><button type="button" class="primary" data-close>Close</button></div>
+</dialog>
+
+<dialog id="helpDlg">
+  <h2>How to play</h2>
+  <p>Tap a square, then type. Tap the same square again (or press space) to switch between across and down. Tap a clue to jump to it.</p>
+  <p>On a keyboard: arrows move, Tab goes to the next clue, Backspace deletes.</p>
+  <p><b>Check</b> marks wrong letters with a red line. Checks are counted on the scoreboard, and they break ties. <b>Reveal</b> fills in letters for you, but then your time can’t go on the board.</p>
+  <p>A new puzzle arrives at midnight Perth time, the same one for everybody.</p>
+  <div class="row"><button type="button" class="primary" data-close>Got it</button></div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const N = 11, TZ = 'Australia/Perth';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+// Same player id and name as Sudoku, so one name follows you across the site's scoreboards.
+const PLAYER_KEY = 'sudoku.player.v1', NAME_KEY = 'sudoku.name.v1', DONE_KEY = 'crossword.done.v1';
+const saveKey = date => 'crossword.game.' + date;
+function playerId() {
+  let id = store.get(PLAYER_KEY, '');
+  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set(PLAYER_KEY, id); }
+  return id;
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const perthDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const niceDate = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-AU', { ...opts, timeZone: 'UTC' });
+const fmt = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+
+// ---------- Puzzle
+let P = null;        // {date,no,today,first,grid,words:[{d,r,c,len,clue,num,cells}],sol}
+let S = null;        // saved state: {letters[],rev[],bad[],elapsed,checks,reveals,done,submitted}
+let cur = 0, dir = 'A';   // selected cell index and direction
+let cellWords = [];  // per cell: {A: wordIndex, D: wordIndex}
+
+function unscramble(b64, date) {
+  const raw = atob(b64); let s = 0, out = '';
+  for (const ch of 'cw' + date) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < raw.length; i++) { s = (s * 1103515245 + 12345) >>> 0; out += String.fromCharCode(raw.charCodeAt(i) ^ ((s >>> 16) & 31)); }
+  return out;
+}
+
+async function load(date) {
+  stopClock();
+  $('title').textContent = 'Loading…';
+  let d;
+  try {
+    const r = await fetch('/api/crossword/puzzle' + (date ? '?date=' + date : ''));
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+  } catch (e) {
+    if (date) { history.replaceState(null, '', location.pathname); return load(); }
+    $('title').textContent = 'Couldn’t load the puzzle. Check your connection and refresh.'; return;
+  }
+  P = d; P.sol = unscramble(d.key, d.date);
+  const isBlock = i => P.grid[Math.floor(i / N)][i % N] === '#';
+  cellWords = Array.from({ length: N * N }, () => ({}));
+  // Number the squares in reading order: a square gets a number if a word starts there.
+  const starts = new Map();
+  P.words.forEach((w, i) => { w.cells = Array.from({ length: w.len }, (_, k) => (w.r + (w.d === 'D' ? k : 0)) * N + w.c + (w.d === 'A' ? k : 0)); w.cells.forEach(c => cellWords[c][w.d] = i); starts.set(w.cells[0], 0); });
+  [...starts.keys()].sort((a, b) => a - b).forEach((c, k) => starts.set(c, k + 1));
+  P.words.forEach(w => w.num = starts.get(w.cells[0]));
+  P.order = P.words.map((w, i) => i).sort((a, b) => (P.words[a].d > P.words[b].d ? 1 : P.words[a].d < P.words[b].d ? -1 : P.words[a].num - P.words[b].num));
+  P.isBlock = isBlock;
+  S = Object.assign({ letters: Array(N * N).fill(''), rev: [], bad: [], elapsed: 0, checks: 0, reveals: 0, done: false, submitted: false }, store.get(saveKey(P.date), {}));
+  const isToday = P.date === P.today;
+  $('title').innerHTML = `<b>No. ${P.no}</b> · <span class="long">${esc(niceDate(P.date))}</span><span class="short">${esc(niceDate(P.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>${isToday ? '' : ' · past'}`;
+  document.title = `Crossword No. ${P.no} · jdunne.au`;
+  buildGrid(); buildLists();
+  const first = P.words[P.order[0]];
+  cur = first.cells[0]; dir = first.d;
+  const empty = P.order.map(i => P.words[i]).find(w => w.cells.some(c => !S.letters[c]));
+  if (empty) { cur = empty.cells.find(c => !S.letters[c]); dir = empty.d; }
+  paused = false; $('cover').hidden = true; $('grid').hidden = false;
+  render();
+  if (S.done) { $('timer').textContent = fmt(S.elapsed); $('grid').classList.add('solved'); }
+  else startClock();
+  $('newDay').hidden = true;
+}
+
+function buildGrid() {
+  const g = $('grid'); g.innerHTML = ''; g.classList.remove('solved');
+  for (let i = 0; i < N * N; i++) {
+    const d = document.createElement('div');
+    d.className = 'c' + (P.isBlock(i) ? ' b' : '');
+    d.dataset.i = i;
+    const w = P.words.find(w => w.cells[0] === i);
+    if (w) d.innerHTML = `<span class="n">${w.num}</span>`;
+    d.appendChild(document.createElement('span')).className = 'l';
+    g.appendChild(d);
+  }
+}
+function buildLists() {
+  for (const D of ['A', 'D']) {
+    const ol = $(D === 'A' ? 'across' : 'down'); ol.innerHTML = '';
+    P.order.filter(i => P.words[i].d === D).forEach(i => {
+      const w = P.words[i], li = document.createElement('li');
+      li.dataset.w = i;
+      li.innerHTML = `<b>${w.num}</b><span>${esc(w.clue)} <small>(${w.len})</small></span>`;
+      li.onclick = () => { dir = w.d; cur = w.cells.find(c => !S.letters[c]) ?? w.cells[0]; render(); focusGrid(); };
+      ol.appendChild(li);
+    });
+  }
+}
+
+const wordAt = (c, d) => cellWords[c][d];
+function curWord() { let w = wordAt(cur, dir); if (w === undefined) { dir = dir === 'A' ? 'D' : 'A'; w = wordAt(cur, dir); } return w; }
+
+function render() {
+  const wi = curWord(), w = P.words[wi];
+  const inWord = new Set(w.cells);
+  const cells = $('grid').children;
+  for (let i = 0; i < N * N; i++) {
+    if (P.isBlock(i)) continue;
+    const el = cells[i];
+    el.className = 'c' + (i === cur ? ' s' : inWord.has(i) ? ' w' : '') + (S.bad.includes(i) ? ' bad' : '') + (S.rev.includes(i) ? ' rev' : '');
+    el.querySelector('.l').textContent = S.letters[i];
+  }
+  $('clueText').innerHTML = `<b>${w.num} ${w.d === 'A' ? 'across' : 'down'}</b>${esc(w.clue)} <small style="color:var(--muted)">(${w.len})</small>`;
+  const other = wordAt(cur, dir === 'A' ? 'D' : 'A');
+  for (const li of document.querySelectorAll('.lists li')) {
+    const k = +li.dataset.w;
+    li.classList.toggle('on', k === wi);
+    li.classList.toggle('cross', k === other);
+    li.classList.toggle('full', P.words[k].cells.every(c => S.letters[c]));
+  }
+  const on = document.querySelector('.lists li.on');
+  if (on && matchMedia('(min-width:900px)').matches) on.scrollIntoView({ block: 'nearest' });
+}
+
+function save() { store.set(saveKey(P.date), S); }
+function focusGrid() { if (!matchMedia('(pointer:coarse)').matches) $('grid').focus({ preventScroll: true }); }
+
+// ---------- Typing and moving
+function type(ch) {
+  if (S.done || paused) return;
+  const w = P.words[curWord()];
+  if (!S.rev.includes(cur)) { S.letters[cur] = ch; S.bad = S.bad.filter(x => x !== cur); }
+  const k = w.cells.indexOf(cur);
+  // Move to the next empty square of this word; if it's full, the next square; at the end, the next clue.
+  const after = w.cells.slice(k + 1).find(c => !S.letters[c]);
+  if (after !== undefined) cur = after;
+  else if (k < w.cells.length - 1) cur = w.cells[k + 1];
+  else jumpClue(1, true);
+  save(); render(); checkDone();
+}
+function erase() {
+  if (S.done || paused) return;
+  const w = P.words[curWord()], k = w.cells.indexOf(cur);
+  if (S.letters[cur] && !S.rev.includes(cur)) { S.letters[cur] = ''; S.bad = S.bad.filter(x => x !== cur); }
+  else if (k > 0) { cur = w.cells[k - 1]; if (!S.rev.includes(cur)) { S.letters[cur] = ''; S.bad = S.bad.filter(x => x !== cur); } }
+  save(); render();
+}
+function jumpClue(step, toEmpty) {
+  const pos = P.order.indexOf(curWord());
+  for (let k = 1; k <= P.order.length; k++) {
+    const w = P.words[P.order[(pos + step * k + P.order.length * 2) % P.order.length]];
+    const e = w.cells.find(c => !S.letters[c]);
+    if (!toEmpty || e !== undefined || k === P.order.length) { dir = w.d; cur = e ?? w.cells[0]; return; }
+  }
+}
+function move(dr, dc) {
+  const want = dr ? 'D' : 'A';
+  if (dir !== want && wordAt(cur, want) !== undefined) { dir = want; render(); return; }
+  let r = Math.floor(cur / N), c = cur % N;
+  for (;;) {
+    r += dr; c += dc;
+    if (r < 0 || r >= N || c < 0 || c >= N) return;
+    if (!P.isBlock(r * N + c)) break;
+  }
+  cur = r * N + c;
+  if (wordAt(cur, dir) === undefined) dir = dir === 'A' ? 'D' : 'A';
+  render();
+}
+function toggleDir() { const o = dir === 'A' ? 'D' : 'A'; if (wordAt(cur, o) !== undefined) dir = o; render(); }
+
+$('grid').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.c'); if (!el || el.classList.contains('b')) return;
+  const i = +el.dataset.i;
+  if (i === cur) toggleDir(); else { cur = i; if (wordAt(cur, dir) === undefined) dir = dir === 'A' ? 'D' : 'A'; render(); }
+  e.preventDefault(); focusGrid();
+});
+document.addEventListener('keydown', e => {
+  if (!P || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key;
+  if (/^[a-zA-Z]$/.test(k)) { type(k.toUpperCase()); e.preventDefault(); }
+  else if (k === 'Backspace' || k === 'Delete') { erase(); e.preventDefault(); }
+  else if (k === 'ArrowLeft') { move(0, -1); e.preventDefault(); }
+  else if (k === 'ArrowRight') { move(0, 1); e.preventDefault(); }
+  else if (k === 'ArrowUp') { move(-1, 0); e.preventDefault(); }
+  else if (k === 'ArrowDown') { move(1, 0); e.preventDefault(); }
+  else if (k === ' ') { toggleDir(); e.preventDefault(); }
+  else if (k === 'Tab' || k === 'Enter') { jumpClue(e.shiftKey ? -1 : 1, true); render(); e.preventDefault(); }
+});
+$('prevClue').onclick = () => { jumpClue(-1, false); render(); };
+$('nextClue').onclick = () => { jumpClue(1, false); render(); };
+$('clueText').onclick = toggleDir;
+
+// On-screen keyboard for phones and tablets.
+(function buildKb() {
+  const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  $('kb').innerHTML = rows.map((r, i) => `<div>${i === 2 ? '<button type="button" class="wide" data-k="dir">⇄</button>' : ''}${[...r].map(ch => `<button type="button" data-k="${ch}">${ch}</button>`).join('')}${i === 2 ? '<button type="button" class="wide" data-k="del">⌫</button>' : ''}</div>`).join('');
+  $('kb').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b) return; e.preventDefault();
+    const k = b.dataset.k;
+    if (k === 'del') erase(); else if (k === 'dir') toggleDir(); else type(k);
+  });
+})();
+
+// ---------- Check, reveal, clear
+function checkCells(cells) {
+  if (S.done) return;
+  let wrong = 0;
+  for (const c of cells) if (S.letters[c] && S.letters[c] !== P.sol[c]) { if (!S.bad.includes(c)) S.bad.push(c); wrong++; }
+  S.checks++; save(); render();
+  const filled = cells.filter(c => S.letters[c]).length;
+  toast(wrong ? `${wrong} wrong letter${wrong === 1 ? '' : 's'}, marked in red.` : filled ? 'All correct so far.' : 'Nothing to check yet.');
+}
+$('checkWord').onclick = () => checkCells(P.words[curWord()].cells);
+$('checkAll').onclick = () => checkCells([...Array(N * N).keys()].filter(i => !P.isBlock(i)));
+function revealCells(cells) {
+  let n = 0;
+  for (const c of cells) if (S.letters[c] !== P.sol[c]) { S.letters[c] = P.sol[c]; if (!S.rev.includes(c)) S.rev.push(c); S.bad = S.bad.filter(x => x !== c); n++; }
+  if (n) S.reveals += n;
+  save(); render(); checkDone();
+}
+$('revealBtn').onclick = () => { if (!S.done) $('revealDlg').showModal(); };
+for (const b of document.querySelectorAll('#revealDlg [data-r]')) b.onclick = () => {
+  $('revealDlg').close();
+  const r = b.dataset.r;
+  if (r === 'letter') revealCells([cur]);
+  else if (r === 'word') revealCells(P.words[curWord()].cells);
+  else revealCells([...Array(N * N).keys()].filter(i => !P.isBlock(i)));
+};
+$('clearBtn').onclick = () => { if (!S.done) $('clearDlg').showModal(); };
+for (const b of document.querySelectorAll('#clearDlg [data-c]')) b.onclick = () => {
+  $('clearDlg').close();
+  const c = b.dataset.c;
+  const cells = c === 'word' ? P.words[curWord()].cells : c === 'bad' ? [...S.bad] : [...Array(N * N).keys()];
+  for (const i of cells) if (!S.rev.includes(i)) { S.letters[i] = ''; S.bad = S.bad.filter(x => x !== i); }
+  save(); render();
+};
+
+function checkDone() {
+  if (S.done) return;
+  const open = [...Array(N * N).keys()].filter(i => !P.isBlock(i));
+  if (!open.every(i => S.letters[i])) return;
+  if (!open.every(i => S.letters[i] === P.sol[i])) { toast('The grid is full, but something isn’t right. Try Check grid.'); return; }
+  S.done = true; stopClock(); save();
+  const done = store.get(DONE_KEY, {}); done[P.date] = { secs: Math.floor(S.elapsed), reveals: S.reveals }; store.set(DONE_KEY, done);
+  $('grid').classList.add('solved');
+  setTimeout(showDone, 650);
+}
+function showDone() {
+  const clean = !S.reveals;
+  $('doneTitle').textContent = clean ? 'Solved!' : 'Finished';
+  $('doneTime').textContent = fmt(S.elapsed);
+  const bits = [];
+  if (S.checks) bits.push(`${S.checks} check${S.checks === 1 ? '' : 's'}`);
+  if (S.reveals) bits.push(`${S.reveals} letter${S.reveals === 1 ? '' : 's'} revealed`);
+  $('doneText').textContent = `Crossword No. ${P.no}${bits.length ? ', with ' + bits.join(' and ') : ', no help needed'}. ${P.date === perthDate() ? 'A new one arrives at midnight Perth time.' : ''}`;
+  $('submitBox').hidden = !clean;
+  if (clean) offerScore();
+  $('doneDlg').showModal();
+}
+
+// ---------- Scoreboard
+function offerScore() {
+  if (S.submitted) { $('submitMsg').innerHTML = scoreLink('Your time is on the scoreboard.'); $('nameForm').hidden = true; wireLink(); return; }
+  const name = store.get(NAME_KEY, '');
+  if (name) { submitScore(name); return; }
+  $('submitMsg').textContent = 'Put your time on the day’s scoreboard?';
+  $('nameForm').hidden = false; $('nameInput').value = '';
+}
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('nameInput').value.trim().replace(/\s+/g, ' ').slice(0, 20);
+  if (!name) { $('nameInput').focus(); return; }
+  store.set(NAME_KEY, name); submitScore(name);
+};
+async function submitScore(name) {
+  $('nameForm').hidden = true; $('submitMsg').textContent = 'Adding your time…';
+  try {
+    const r = await fetch('/api/crossword/score', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ player: playerId(), name, date: P.date, secs: Math.max(15, Math.floor(S.elapsed)), checks: S.checks | 0 }) });
+    if (!r.ok) throw new Error(r.status);
+    S.submitted = true; save();
+    const d = await fetchBoard(P.date).catch(() => null);
+    const rank = d && (d.top.find(x => x.me) || d.mine || {}).rank;
+    $('submitMsg').innerHTML = scoreLink(`Added as <b>${esc(name)}</b>${rank ? `, where you’re <b>#${rank}</b> of ${d.players}` : ''}.`) + ' <button type="button" class="linkish" id="renameBtn">Not you?</button>';
+    wireLink();
+    $('renameBtn').onclick = () => { store.set(NAME_KEY, ''); $('submitMsg').textContent = 'Which name should your times show?'; $('nameForm').hidden = false; $('nameInput').value = name; $('nameInput').focus(); S.submitted = false; };
+  } catch {
+    $('submitMsg').textContent = 'Couldn’t reach the scoreboard just now. Your finish is still saved on this device.';
+  }
+}
+function scoreLink(t) { return `${t} <button type="button" class="linkish" id="seeBoard">See the scoreboard</button>`; }
+function wireLink() { const b = $('seeBoard'); if (b) b.onclick = () => { $('doneDlg').close(); openScores(P.date); }; }
+async function fetchBoard(date) {
+  const r = await fetch(`/api/crossword/scores?date=${date}&player=${encodeURIComponent(playerId())}`);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function openScores(date) {
+  date = date || P?.date || perthDate();
+  $('sbTitle').textContent = date === perthDate() ? 'Today’s scoreboard' : `Scoreboard, ${niceDate(date, { day: 'numeric', month: 'long' })}`;
+  $('sbBody').innerHTML = '<p>Loading…</p>'; $('sbNote').textContent = '';
+  if (!$('scoresDlg').open) $('scoresDlg').showModal();
+  try {
+    const d = await fetchBoard(date);
+    if (!d.top.length) $('sbBody').innerHTML = '<p>Nobody has finished this one yet. Be the first!</p>';
+    else {
+      const row = r => `<tr class="${r.me ? 'me' : ''}"><td class="rank">${r.rank}</td><td>${esc(r.name)}</td><td class="num">${fmt(r.secs)}</td><td class="num">${r.checks || ''}</td></tr>`;
+      $('sbBody').innerHTML = `<table class="sb"><thead><tr><th>#</th><th>Name</th><th class="num">Time</th><th class="num">Checks</th></tr></thead><tbody>` +
+        d.top.map(row).join('') + (d.mine ? `<tr class="gap"><td colspan="4">⋯</td></tr>${row(d.mine)}` : '') + '</tbody></table>';
+    }
+    $('sbNote').textContent = `Quickest solves without reveals. ${d.players} player${d.players === 1 ? '' : 's'} so far.`;
+  } catch { $('sbBody').innerHTML = '<p>Couldn’t load the scoreboard just now. Try again in a moment.</p>'; }
+}
+$('scoresBtn').onclick = () => openScores();
+
+// ---------- Past puzzles
+$('pastBtn').onclick = () => {
+  const today = perthDate(), first = P?.first || today, done = store.get(DONE_KEY, {});
+  const days = [];
+  for (let t = Date.parse(today + 'T00:00:00Z'); t >= Date.parse(first + 'T00:00:00Z'); t -= 86400000) days.push(new Date(t).toISOString().slice(0, 10));
+  $('pastList').innerHTML = days.map((d, i) => `<button type="button" data-d="${d}" class="${P && d === P.date ? 'cur' : ''}">${done[d] ? '✓ ' : ''}No. ${days.length - i}<small>${i ? esc(niceDate(d, { weekday: 'short', day: 'numeric', month: 'short' })) : 'Today'}</small></button>`).join('');
+  for (const b of $('pastList').children) b.onclick = () => {
+    $('pastDlg').close();
+    const d = b.dataset.d;
+    history.replaceState(null, '', d === today ? location.pathname : '?date=' + d);
+    load(d === today ? undefined : d);
+  };
+  $('pastDlg').showModal();
+};
+
+// ---------- Sharing
+$('shareBtn').onclick = async () => {
+  const text = `Crossword No. ${P.no}: solved in ${fmt(S.elapsed)}${S.reveals ? ' (with a little help)' : S.checks ? '' : ', no help'} 🧩\n${location.origin}/crossword/`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it to a friend.'); } catch { toast(text); }
+};
+
+// ---------- Clock (pauses when the tab is hidden)
+let clockT = null, lastTick = 0, paused = false;
+function startClock() { stopClock(); if (S.done) return; lastTick = Date.now(); clockT = setInterval(tick, 500); tick(); }
+function stopClock() { if (clockT) { tick(); clearInterval(clockT); clockT = null; } }
+function tick() {
+  const now = Date.now();
+  if (!paused && !S.done && !document.hidden) S.elapsed += (now - lastTick) / 1000;
+  lastTick = now;
+  $('timer').textContent = fmt(S.elapsed);
+  if (Math.floor(S.elapsed) % 5 === 0) save();
+  // The day rolls over at midnight Perth time; offer the new puzzle if this one was today's.
+  if (P.date === P.today && perthDate() !== P.today) $('newDay').hidden = false;
+}
+document.addEventListener('visibilitychange', () => { if (P && !S.done) { tick(); save(); } });
+function pause(on) {
+  if (!P || S.done) return;
+  paused = on; $('cover').hidden = !on; $('grid').hidden = on;
+  $('pauseBtn').textContent = on ? 'Resume' : 'Pause';
+  if (!on) focusGrid();
+}
+$('pauseBtn').onclick = () => pause(!paused);
+$('resumeBtn').onclick = () => pause(false);
+$('newDayBtn').onclick = () => { history.replaceState(null, '', location.pathname); load(); };
+$('helpBtn').onclick = () => $('helpDlg').showModal();
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+
+const q = new URLSearchParams(location.search).get('date');
+load(q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : undefined);
+if (!store.get('crossword.seenHelp', false)) { store.set('crossword.seenHelp', true); setTimeout(() => $('helpDlg').showModal(), 400); }
+</script>
+</body>
+</html>

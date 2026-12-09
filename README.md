@@ -1,6 +1,6 @@
 # games.jdunne.au
 
-Home of SmukkeGammon (backgammon), Sudoku, Solitaire and future games, served at games.jdunne.au.
+Home of SmukkeGammon (backgammon), Sudoku, Solitaire, the Daily Crossword and future games, served at games.jdunne.au.
 
 Backgammon for two players on separate devices, with an optional bot opponent. Runs on Cloudflare: the page is served as static assets, and each game room is a Durable Object that stores the board and pushes every move to both players over a WebSocket.
 
@@ -13,6 +13,8 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/sudoku/index.html` and `public/sudoku/engine.js` — Sudoku (games.jdunne.au/sudoku). Runs entirely in the browser; progress, settings and best times are kept on the device
 - `public/minesweeper/index.html` — Minesweeper (games.jdunne.au/minesweeper). Runs entirely in the browser; best times are kept on the device
 - `public/solitaire/index.html` — Klondike solitaire (games.jdunne.au/solitaire). Runs entirely in the browser; the game in progress, settings and stats are kept on the device. `?deal=N&draw=1|3` opens a numbered deal
+- `public/crossword/index.html` — the Daily Crossword (games.jdunne.au/crossword). One 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time
+- `src/crossword.js` and `src/crossword-puzzles.js` — serves the day's puzzle (never a future one) and its scoreboard; the puzzle bank is built by `scripts/crossword/`
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
 - `wrangler.toml` — Cloudflare settings
@@ -69,6 +71,17 @@ Finished Sudoku games can go on shared scoreboards: one per level, plus one for 
 ```
 https://games.jdunne.au/api/sudoku/scores?board=hard
 https://games.jdunne.au/api/sudoku/scores?board=daily:2026-12-04
+```
+
+## Daily Crossword
+
+Puzzle No. 1 is 8 December 2026; each day after is the next puzzle from the bank in `src/crossword-puzzles.js`
+(30 puzzles, then it starts over). See `scripts/crossword/README.md` for how puzzles are made and added.
+Finished solves without reveals go on that day's scoreboard (D1 table `crossword_scores`, created on first use).
+
+```
+https://games.jdunne.au/api/crossword/puzzle?date=2026-12-08
+https://games.jdunne.au/api/crossword/scores?date=2026-12-08
 ```
 
 ## Run locally
