@@ -150,6 +150,7 @@ dialog p{margin:0 0 12px;color:var(--mutedP)}
       <span id="modeLabel">Draw 1</span>
       <span>Time <b id="timer">0:00</b></span>
       <span>Moves <b id="moves">0</b></span>
+      <span id="playerChip"></span>
     </div>
   </header>
 
@@ -198,6 +199,8 @@ dialog p{margin:0 0 12px;color:var(--mutedP)}
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="/shared/player.js"></script>
+<script>JGPlayer.mount(document.getElementById("playerChip"))</script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);

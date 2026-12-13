@@ -1,8 +1,10 @@
+import { nameTaken } from "./players.js";
 // Minesweeper scoreboards, kept in the D1 database (binding DB), table "minesweeper_scores" (created on first use).
 // GET  /api/minesweeper/scores?board=expert&player=<id> → top 20 fastest for a level (each player's best),
 //      plus that player's own best and rank if they're outside the top 20
 // POST /api/minesweeper/score {player,name,level,secs} → records a cleared field; only a player's quickest time per level is kept
-// No accounts: a player is a random id kept in their browser, with a display name they choose (shared with Sudoku).
+// Players sign in once for every game (src/players.js, public/shared/player.js): an id kept in the browser and a name,
+// optionally kept with a PIN. A name kept with someone else's PIN is refused.
 
 const LEVELS = { beginner: 1, intermediate: 5, expert: 15 };   // quickest believable clear, in seconds
 let ready = false;
@@ -53,6 +55,7 @@ async function submit(db, req) {
   const level = LEVELS[b.level] ? b.level : "";
   const secs = Number.isInteger(b.secs) && b.secs >= (LEVELS[level] || 1) && b.secs <= 86400 ? b.secs : -1;
   if (!player || !name || !level || secs < 0) return json({ error: "bad score" }, 400);
+  if (await nameTaken(db, name, player)) return json({ error: "name taken" }, 409);
   const now = Date.now();
   await db.batch([
     db.prepare(`INSERT INTO minesweeper_scores (board, player, name, secs, at) VALUES (?1, ?2, ?3, ?4, ?5)

@@ -31,6 +31,8 @@ body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-
   padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
   height:100dvh;display:flex;flex-direction:column;gap:10px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header > div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+header .jgp-chip{width:32px;height:32px;font-size:.9rem}
 .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}
 h1{font-family:var(--display);font-size:clamp(1.4rem,5vw,2rem);margin:0;line-height:1.1}
 .levels{display:flex;gap:4px}
@@ -107,7 +109,7 @@ body.expert .hint{display:none}
 </head>
 <body>
 <header>
-  <div><a class="back" href="/">← Games</a><h1>Minesweeper</h1></div>
+  <div><a class="back" href="/">← Games</a><h1>Minesweeper</h1><span id="playerChip"></span></div>
   <div class="levels" role="group" aria-label="Level">
     <button data-lv="beginner">Beginner</button>
     <button data-lv="intermediate">Intermediate</button>
@@ -129,7 +131,7 @@ body.expert .hint{display:none}
     <h2 id="msgTitle"></h2><p id="msgText"></p>
     <div id="submitBox" hidden>
       <p id="submitMsg"></p>
-      <form id="nameForm" hidden><input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name for the scoreboard"><button class="primary" type="submit">Add my time</button></form>
+      <div id="nameForm" hidden><button class="primary" type="button" id="addScoreBtn">Add my time</button></div>
     </div>
     <div class="row"><button class="primary" id="againBtn">Play again</button><button id="lookBtn">See board</button></div>
   </div>
@@ -161,6 +163,7 @@ body.expert .hint{display:none}
   </symbol>
 </svg>
 
+<script src="/shared/player.js"></script>
 <script>
 "use strict";
 const LEVELS = {
@@ -335,29 +338,25 @@ function fmt(s) { return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s %
 function show(t, p) { $("msgTitle").textContent = t; $("msgText").textContent = p; $("submitBox").hidden = true; $("msg").hidden = false; $("againBtn").focus({ preventScroll: true }); }
 
 // ---------- Shared scoreboards, one per level (src/minesweeper.js). Each player's quickest clear counts.
-// No accounts: the same random player id and display name as Sudoku, kept in this browser.
-const PLAYER_KEY = "sudoku.player.v1", NAME_KEY = "sudoku.name.v1";
-function playerId() {
-  let id = store.get(PLAYER_KEY, "");
-  if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36); store.set(PLAYER_KEY, id); }
-  return id;
-}
+// One sign-in for every game (/shared/player.js): a player id kept in this browser and a name, optionally kept with a PIN.
+const P = window.JGPlayer;
+P.mount($("playerChip"));
+const playerId = () => P.id();
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let pending = null;   // the win waiting for a name
 function offerScore(secs) {
   pending = { level: lv, secs };
   $("submitBox").hidden = false;
-  const name = store.get(NAME_KEY, "");
-  if (name) { submitScore(name); return; }
+  if (P.name()) { submitScore(P.name()); return; }
   $("submitMsg").textContent = "Put your time on the scoreboard?";
-  $("nameForm").hidden = false; $("nameInput").value = "";
+  $("nameForm").hidden = false;
 }
-$("nameForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const name = $("nameInput").value.trim().replace(/\s+/g, " ").slice(0, 20);
-  if (!name) { $("nameInput").focus(); return; }
-  store.set(NAME_KEY, name); submitScore(name);
-});
+// Ask for a name (and optional PIN), then send the time under it
+async function signInAndSubmit(message) {
+  const p = await P.ask({ message });
+  if (p && p.name) submitScore(p.name);
+}
+$("addScoreBtn").onclick = () => signInAndSubmit();
 async function submitScore(name) {
   const p = pending; if (!p) return;
   $("nameForm").hidden = true;
@@ -365,13 +364,14 @@ async function submitScore(name) {
   try {
     const r = await fetch("/api/minesweeper/score", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ player: playerId(), name, level: p.level, secs: p.secs }) });
+    if (r.status === 409) { $("submitMsg").textContent = "That name is kept with a PIN by someone else."; $("nameForm").hidden = false; signInAndSubmit("That name is kept with a PIN. Enter its PIN, or choose another name."); return; }
     if (!r.ok) throw new Error(r.status);
     const d = await fetchBoard(p.level).catch(() => null);
     const me = d && (d.top.find(x => x.me) || d.mine);
     $("submitMsg").innerHTML = `On the ${LEVELS[p.level].name} board as <b>${esc(name)}</b>${me ? `, where you're <b>#${me.rank}</b>` : ""}. ` +
       `<button type="button" class="linkish" id="seeBoard">See the scoreboard</button> · <button type="button" class="linkish" id="renameBtn">Not you?</button>`;
     $("seeBoard").onclick = () => openScores(p.level);
-    $("renameBtn").onclick = () => { store.set(NAME_KEY, ""); $("submitMsg").textContent = "Which name should your times show?"; $("nameForm").hidden = false; $("nameInput").value = name; $("nameInput").focus(); };
+    $("renameBtn").onclick = () => signInAndSubmit();
   } catch {
     $("submitMsg").textContent = "Couldn't reach the scoreboard just now. Your best time is still saved on this device.";
   }

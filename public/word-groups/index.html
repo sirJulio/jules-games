@@ -7,11 +7,13 @@
 <title>Word Groups · Games</title>
 <link rel="icon" href="/icons/home.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css?v=2">
+<script src="/shared/player.js"></script>
 <script type="module" src="./game.mjs?v=2"></script>
 </head>
 <body>
 <main>
-<nav aria-label="Games"><a href="/">← All games</a><span>JDUNNE GAMES</span></nav>
+<nav aria-label="Games"><a href="/">← All games</a><span class="navend"><span>JDUNNE GAMES</span><span id="playerChip"></span></span></nav>
+<script>JGPlayer.mount(document.getElementById("playerChip"))</script>
 <header>
 <p class="overline">THE DAILY WORD PUZZLE</p>
 <h1>Word Groups</h1>
