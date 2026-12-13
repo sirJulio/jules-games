@@ -23,11 +23,21 @@ select{padding:4px;max-width:100%}
 .word[aria-pressed=true]{background:#294e45;color:white;border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
 #solved{display:grid;gap:7px}#solved:not(:empty){margin-bottom:8px}
 .group{border-radius:9px;padding:9px;text-align:center;color:#20332a;background:#f0cd87;overflow-wrap:anywhere}
-.group[data-group="1"]{background:#c5dbaf}.group[data-group="2"]{background:#b9d6e6}.group[data-group="3"]{background:#dcc9e6}
+[data-group="1"]{background:#c5dbaf}[data-group="2"]{background:#b9d6e6}[data-group="3"]{background:#dcc9e6}
 .group strong,.group span{display:block}.group span{font-size:.83rem}.unfound{font-size:.75rem}
 #attempts,.status{text-align:center;margin:8px 0;color:var(--dim)}.status{min-height:1.5em;color:var(--text);font-weight:650}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}.actions button{padding:5px 12px}.primary{color:#20332a;background:var(--gold);border-color:var(--gold);font-weight:800}button:disabled{opacity:.48;cursor:default}
 :focus-visible{outline:3px solid #ffde9b;outline-offset:3px}
+#results{margin:0 0 14px;padding:14px 10px;text-align:center;background:#11221d;border:1px solid var(--line);border-radius:12px}
+#results h3{margin:0;font:1.45rem Georgia,serif}
+#results-summary{color:var(--dim);margin:.3rem 0 .75rem}
+#results button{padding:5px 12px}
+#guess-grid{display:grid;gap:5px;list-style:none;padding:0;margin:0 auto .9rem;width:max-content;max-width:100%}
+.guess-row{display:flex;align-items:center;gap:10px;text-align:left}
+.guess-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.guess-tile{width:clamp(19px,6vw,27px);aspect-ratio:1;border-radius:4px}
+.guess-tile[data-group="0"]{background:#f0cd87}
+.guess-outcome{color:var(--dim);font-size:.8rem}
 #notice{padding:8px 10px;background:#294639;border-radius:7px;color:var(--dim);font-size:.9rem}
 details,footer{padding:12px 4px;color:var(--dim);font-size:.88rem}summary{cursor:pointer}details p{margin:8px 0}footer{padding-top:3px}
 @media(max-width:350px){.actions button{padding-inline:8px}nav span{display:none}}

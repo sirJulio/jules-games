@@ -1,5 +1,5 @@
 
-import { melbourneDate, validatePuzzles, available, fresh, allWords, shuffle, guess, restore, shareText } from './engine.mjs';
+import { melbourneDate, validatePuzzles, available, fresh, allWords, shuffle, guess, restore, resultRows, shareText } from './engine.mjs?v=2';
 
 const $ = id => document.getElementById(id);
 const el = (tag, value) => { const node = document.createElement(tag); if(value !== undefined) node.textContent=value; return node; };
@@ -44,6 +44,27 @@ function wordControls() {
   $('submit').disabled=chosen.size!==4;
   $('clear').disabled=!chosen.size;
 }
+const colourNames = ['Yellow','Green','Blue','Purple'];
+function drawResults() {
+  const playing=state.phase==='playing';
+  const panel=$('results');
+  if(!panel) { const legacy=$('finished'); if(legacy) legacy.hidden=playing; return; }
+  panel.hidden=playing;
+  $('results-summary').textContent=playing ? '' : state.phase==='won' ? 'Solved! You found all four groups.' : `Out of guesses. You found ${state.solved.length} of 4 groups.`;
+  $('guess-grid').replaceChildren(...resultRows(state).map(({ids,outcome})=>{
+    const row=el('li');
+    row.className='guess-row';
+    const tiles=el('span');
+    tiles.className='guess-tiles';
+    tiles.setAttribute('role','img');
+    tiles.setAttribute('aria-label',ids.map(i=>colourNames[i]).join(', '));
+    for(const id of ids) {
+      const tile=el('span'); tile.className='guess-tile'; tile.dataset.group=id; tiles.append(tile);
+    }
+    const note=el('span',outcome); note.className='guess-outcome'; row.append(tiles,note);
+    return row;
+  }));
+}
 function draw() {
   const remaining=order.filter(w=>!state.solved.some(i=>puzzle.groups[i].words.includes(w)));
   const shown=state.phase==='lost' ? [...state.solved,...[0,1,2,3].filter(i=>!state.solved.includes(i))] : state.solved;
@@ -58,7 +79,7 @@ function draw() {
   $('board').hidden=!playing;
   $('attempts').hidden=!playing;
   $('actions').hidden=!playing;
-  $('finished').hidden=playing;
+  drawResults();
   $('attempts').textContent='Mistakes left: '+(4-state.mistakes)+' of 4';
   $('board').replaceChildren(...(playing ? remaining.map(word=>{
     let b=buttons.get(word);
@@ -84,7 +105,7 @@ $('submit').addEventListener('click',()=>{
   if(result==='repeat') { message('Already tried that group. No mistake counted.'); return; }
   state=updated;chosen.clear();save();draw();
   message(resultMessage() || ({correct:'That’s a group!',close:'One away.',wrong:'Not quite.'}[result]));
-  (state.phase==='playing' ? $('board').querySelector('button') : $('share'))?.focus();
+  (state.phase==='playing' ? $('board').querySelector('button') : ($('results-title') ?? $('share')))?.focus();
 });
 $('share').addEventListener('click',async()=>{
   const url=new URL(location.pathname,location.origin);

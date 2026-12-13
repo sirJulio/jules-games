@@ -56,8 +56,15 @@ export function restore(puzzle, guesses) {
   if (Array.isArray(guesses)) for (const words of guesses.slice(0,8)) state = guess(puzzle,state,words).state;
   return state;
 }
+export function resultRows(state) {
+  if (state.phase === 'playing') return [];
+  return state.history.map(({ids}) => {
+    const best = Math.max(...ids.map(i => ids.filter(j => i === j).length));
+    return {ids, outcome:best === 4 ? 'Correct' : best === 3 ? 'One away' : 'Not quite'};
+  });
+}
 export function shareText(puzzle,state,link) {
   const tiles = ['🟨','🟩','🟦','🟪'];
   const result = state.phase === 'won' ? 'Solved' : state.solved.length + '/4 groups';
-  return ['Word Groups · '+puzzle.date+' · '+result,...state.history.map(g => g.ids.map(i=>tiles[i]).join('')),link].join('\n');
+  return ['Word Groups · '+puzzle.date+' · '+result,...resultRows(state).map(g => g.ids.map(i=>tiles[i]).join('')),link].join('\n');
 }
