@@ -10,7 +10,7 @@
 main{width:min(100% - 24px,760px);margin:auto;padding:20px 0 32px}a{color:var(--soft);text-underline-offset:4px}header{margin:14px 0 15px}.over{color:var(--gold);font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin:0}
 h1{font:normal clamp(2.2rem,7vw,3.8rem)/1.05 Georgia,serif;margin:4px 0 6px}.intro{margin:0;color:var(--soft);max-width:56ch}
 .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0}button,select{font:inherit;cursor:pointer;touch-action:manipulation}.toolbar button,.toolbar select{min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid #739789;background:#244d40;color:var(--paper)}
-.toolbar .primary{background:var(--gold);color:#25382b;border-color:var(--gold);font-weight:700}.toolbar button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.toolbar [hidden]{display:none}.toolbar .primary{background:var(--gold);color:#25382b;border-color:var(--gold);font-weight:700}.toolbar button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .table{background:#173d32;border:1px solid #577b6b;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px #071b1390}.stats{display:flex;justify-content:space-between;gap:6px;padding:9px 12px;color:var(--soft);font-size:.85rem;border-bottom:1px solid #577b6b}
 .mat{padding:10px;background:radial-gradient(ellipse at center,#376756,#204739);display:grid;place-items:center}.board{width:100%;position:relative;container-type:inline-size;isolation:isolate}
 .tile{position:absolute;display:grid;place-content:center;justify-items:center;padding:0;background:#fff9e8;border:1px solid #a39263;border-radius:clamp(3px,1cqw,7px);box-shadow:1px 2px #9a895b,2px 3px #655538;color:#173f70;line-height:.98;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -26,13 +26,14 @@ h1{font:normal clamp(2.2rem,7vw,3.8rem)/1.05 Georgia,serif;margin:4px 0 6px}.int
 <button type="button" class="primary" id="new">New deal</button>
 <button type="button" id="hint">Hint</button>
 <button type="button" id="undo">Undo</button>
+<button type="button" class="primary" id="finish" hidden>Auto-finish</button>
 </div>
 <section class="table" aria-label="Mahjong game">
 <div class="stats"><span id="count"></span><span id="available"></span></div>
 <div class="mat"><div class="board" id="board" role="group" aria-label="Mahjong tiles"></div></div>
 <p class="status" id="status" role="status"></p>
 </section>
-<details><summary>How to play</summary><p>Tap two matching free tiles to remove them. The darker tiles are blocked. Winds and dragons match their own kind. Any two flowers match, and any two seasons match.</p><p>Every deal starts with a solution, but some moves leave you stuck. Use Undo to try another path or Hint to see an available pair. Your game saves on this device.</p></details>
+<details><summary>How to play</summary><p>Tap two matching free tiles to remove them. The darker tiles are blocked. Winds and dragons match their own kind. Any two flowers match, and any two seasons match.</p><p>Every deal starts with a solution, but some moves leave you stuck. Use Undo to try another path or Hint to see an available pair. When 12 or fewer tiles remain and the board can still be cleared, Auto-finish appears. You can keep playing instead. Your game saves on this device.</p></details>
 </main><script>const layouts={
   classic:{cols:12,rows:8,layers:[[0,0,12,8],[3,1,6,6],[4,3,4,2],[5,3,2,2]]},
   quick:{cols:6,rows:6,layers:[[0,0,6,6],[1,2,4,2],[2,2,2,2]]}
@@ -90,9 +91,27 @@ function matches(free){
   return found;
 }
 
+// Search only the small endgame. Memoise positions proved to be dead ends.
+const finishLimit=12;
+function finishPath(tiles){
+  if(!tiles.length||tiles.length>finishLimit)return null;
+  const dead=new Set();
+  function solve(remaining){
+    if(!remaining.length)return [];
+    const state=remaining.map(t=>t.id).join(',');
+    if(dead.has(state))return null;
+    for(const pair of matches(openTiles(remaining))){
+      const rest=solve(remaining.filter(t=>!pair.includes(t.id)));
+      if(rest)return [pair,...rest];
+    }
+    dead.add(state);
+    return null;
+  }
+  return solve(tiles);
+}
 const byId=id=>document.getElementById(id);
 const board=byId('board'), size=byId('mode'), key='jdunne.mahjong.v1';
-let game,picked=null,highlighted=[];
+let game,picked=null,highlighted=[],finishing=false;
 function left(g=game){
   const gone=new Set(g.history.flat());
   return positions(g.mode).filter(t=>!gone.has(t.id)).map(t=>({...t,face:g.ids[t.id]}));
@@ -117,6 +136,11 @@ function start(mode){
 function draw(message,focus){
   const {cols,rows}=layouts[game.mode];
   const tiles=left(), free=openTiles(tiles), freeIds=new Set(free.map(t=>t.id)), pairs=matches(free);
+  const finish=byId('finish');
+  finish.hidden=!finishing&&!finishPath(tiles);
+  finish.disabled=finishing;
+  size.disabled=finishing;
+  byId('new').disabled=finishing;
   size.value=game.mode;
   board.className='board '+game.mode;
   const w=cols+.66,h=rows+.6;
@@ -128,8 +152,8 @@ function draw(message,focus){
     const face=faces[t.face], b=document.createElement('button'), symbol=document.createElement('b'), rank=document.createElement('small');
     b.type='button';b.id='tile-'+t.id;
     b.className='tile '+face.colour+(freeIds.has(t.id)?'':' blocked')+(picked===t.id?' selected':'')+(highlighted.includes(t.id)?' hint':'');
-    b.disabled=!freeIds.has(t.id);
-    b.setAttribute('aria-label',face.label+(b.disabled?' (blocked)':''));
+    b.disabled=finishing||!freeIds.has(t.id);
+    b.setAttribute('aria-label',face.label+(!freeIds.has(t.id)?' (blocked)':''));
     b.setAttribute('aria-pressed',String(picked===t.id));
     b.style.left=((.16+t.x+.13*t.z)/w*100)+'%';
     b.style.top=((.42+t.y-.10*t.z)/h*100)+'%';
@@ -144,8 +168,8 @@ function draw(message,focus){
   }
   byId('count').textContent=tiles.length+' tiles left';
   byId('available').textContent=pairs.length+' available '+(pairs.length===1?'pair':'pairs');
-  byId('undo').disabled=game.history.length===0;
-  byId('hint').disabled=!pairs.length;
+  byId('undo').disabled=finishing||game.history.length===0;
+  byId('hint').disabled=finishing||!pairs.length;
   byId('status').textContent=!tiles.length?'Board cleared. Nicely played!':!pairs.length?'No pairs left. Undo a move to try another path.':message||'Pick a free tile.';
   if(focus!=null){
     const next=free.find(t=>t.id===focus)||free.find(t=>t.id>focus)||free[0];
@@ -153,6 +177,7 @@ function draw(message,focus){
   }
 }
 function choose(id){
+  if(finishing)return;
   const free=openTiles(left()), t=free.find(t=>t.id===id);
   if(!t)return;
   highlighted=[];
@@ -165,6 +190,7 @@ function choose(id){
   draw(first?'Not a match. '+faces[t.face].label+' selected.':faces[t.face].label+' selected.',id);
 }
 function change(mode){
+  if(finishing)return;
   if(game.history.length&&left().length&&!confirm('Start a new deal? This replaces the current board.')){
     size.value=game.mode;return;
   }
@@ -181,8 +207,30 @@ byId('hint').addEventListener('click',()=>{
   draw('The two highlighted tiles are a match.');
 });
 byId('undo').addEventListener('click',()=>{
-  if(!game.history.length)return;
+  if(finishing||!game.history.length)return;
   game.history.pop();picked=null;highlighted=[];save();draw('Last pair restored.');
+});
+byId('finish').addEventListener('click',async()=>{
+  if(finishing)return;
+  const path=finishPath(left());
+  if(!path)return;
+  finishing=true;
+  picked=null;
+  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const pair of path){
+    if(animate){
+      highlighted=pair;
+      draw('Auto-finishing…');
+      await new Promise(resolve=>setTimeout(resolve,160));
+    }
+    game.history.push(pair);
+    save();
+  }
+  finishing=false;
+  highlighted=[];
+  draw();
+  byId('status').textContent='Board cleared with Auto-finish. You can undo the last pair.';
+  byId('undo').focus({preventScroll:true});
 });
 game=restore();
 if(game)draw('Game restored.');else start(matchMedia('(max-width: 550px)').matches?'quick':'classic');
