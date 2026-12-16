@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { available, melbourneDate, validatePuzzles, allWords, shuffle, fresh, guess, restore, shareText } from '../public/word-groups/engine.mjs';
+import { available, melbourneDate, validatePuzzles, allWords, shuffle, fresh, guess, restore, resultRows, shareText } from '../public/word-groups/engine.mjs';
 const raw=JSON.parse(readFileSync(new URL('../public/word-groups/puzzles.json',import.meta.url),'utf8'));
 const bank=validatePuzzles(raw), p=bank[0];
 test('starter week and Melbourne rollover (including standard time)',()=>{
@@ -38,4 +38,28 @@ test('one away, repeated guesses, invalid guesses, four mistakes and spoiler-fre
   assert.equal(s.phase,'lost'); assert.equal(s.mistakes,4);
   const share=shareText(p,s,'https://games.jdunne.au/word-groups/');
   assert.match(share,/0\/4 groups/); assert.ok(!share.includes(a[0])); assert.ok(!share.includes(p.groups[0].title));
+});
+
+test('results show only after finish and retain actual turns, colour order and outcomes',()=>{
+  const [a,b,c,d]=p.groups.map(g=>g.words);
+  const turns=[[b[0],a[0],a[1],a[2]],[a[0],b[0],c[0],d[0]],a,b,c,d];
+  let s=fresh();
+  for(const [i,words] of turns.entries()) {
+    assert.deepEqual(resultRows(s),[]);
+    s=guess(p,s,words).state;
+    if(i===0) assert.equal(guess(p,s,words.slice().reverse()).state,s);
+  }
+  assert.equal(s.phase,'won');
+  const rows=resultRows(s);
+  assert.deepEqual(rows.slice(0,2),[
+    {ids:[1,0,0,0],outcome:'One away'},
+    {ids:[0,1,2,3],outcome:'Not quite'}
+  ]);
+  assert.deepEqual(rows.slice(2).map(r=>r.outcome),Array(4).fill('Correct'));
+  assert.deepEqual(resultRows(restore(p,turns)),rows);
+  assert.match(shareText(p,s,'https://games.jdunne.au/word-groups/'),/🟩🟨🟨🟨\n🟨🟩🟦🟪/);
+  const loss=restore(p,[...b.map(w=>[w,...a.slice(0,3)])]);
+  assert.equal(loss.phase,'lost');
+  assert.equal(resultRows(loss).length,4);
+  assert.ok(resultRows(loss).every(r=>r.outcome==='One away'));
 });

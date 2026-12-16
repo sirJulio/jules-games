@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" class="jd-s-game">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -31,7 +31,7 @@ body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-
   padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
   height:100dvh;display:flex;flex-direction:column;gap:10px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}
+.back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}.back a{color:inherit;text-decoration:none}.back a:hover,.back a:focus-visible{text-decoration:underline}
 h1{font-family:var(--display);font-size:clamp(1.4rem,5vw,2rem);margin:0;line-height:1.1}
 .levels{display:flex;gap:4px}
 button{font:600 .9rem var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
@@ -104,10 +104,11 @@ body.expert .hint{display:none}
   .stage{grid-column:2;grid-row:1/3}
 }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
 </head>
 <body>
 <header>
-  <div><a class="back" href="/">← Games</a><h1>Minesweeper</h1></div>
+  <div><nav class="back" aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a></nav><h1>Minesweeper</h1></div>
   <div class="levels" role="group" aria-label="Level">
     <button data-lv="beginner">Beginner</button>
     <button data-lv="intermediate">Intermediate</button>

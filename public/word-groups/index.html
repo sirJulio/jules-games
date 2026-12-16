@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" class="jd-s-game">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="An original daily word puzzle. Find four groups of four words.">
 <title>Word Groups · Games</title>
 <link rel="icon" href="/icons/home.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./game.mjs"></script>
+<link rel="stylesheet" href="./style.css?v=2">
+<script type="module" src="./game.mjs?v=2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
 </head>
 <body>
 <main>
-<nav aria-label="Games"><a href="/">← All games</a><span>JDUNNE GAMES</span></nav>
+<nav aria-label="Breadcrumb"><div><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › Word Groups</div><span>JDUNNE GAMES</span></nav>
 <header>
 <p class="overline">THE DAILY WORD PUZZLE</p>
 <h1>Word Groups</h1>
@@ -20,6 +21,12 @@
 <section class="table" aria-label="Puzzle">
 <div class="top"><div><p id="edition">Loading puzzle…</p><h2 id="date"></h2></div><div class="datepick"><label for="archive">Pick a puzzle</label><select id="archive" disabled></select></div></div>
 <p id="notice" hidden></p>
+<section id="results" aria-labelledby="results-title" hidden>
+<h3 id="results-title" tabindex="-1">Your results</h3>
+<p id="results-summary"></p>
+<ol role="list" id="guess-grid" aria-label="Guesses in order"></ol>
+<button id="share" class="primary" type="button">Share result</button>
+</section>
 <div id="solved" aria-label="Groups revealed"></div>
 <div id="board" aria-label="Words"></div>
 <p id="attempts" hidden></p>
@@ -27,7 +34,6 @@
 <div class="actions" id="actions" hidden>
 <button id="shuffle" type="button">Shuffle</button><button id="clear" type="button">Clear</button><button id="submit" class="primary" type="button">Submit group</button>
 </div>
-<div class="actions" id="finished" hidden><button id="share" class="primary" type="button">Share result</button></div>
 <noscript><p>Enable JavaScript to play. The game runs in your browser.</p></noscript>
 </section>
 <details><summary>How to play</summary><p>Tap four words you think go together, then submit. Correct groups lock in. If three are right, you’ll get a “one away” clue. Four wrong guesses end the puzzle. New puzzles appear on their Melbourne date when queued. Past puzzles stay in the archive.</p></details>
