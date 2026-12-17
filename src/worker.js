@@ -7,10 +7,12 @@
 // /api/room/<code>/game/<id>.mat → one finished game's log in .mat format (GNU Backgammon / eXtreme Gammon)
 // /api/sudoku/...       → Sudoku scoreboards (see src/sudoku.js)
 // /api/minesweeper/...  → Minesweeper scoreboards (see src/minesweeper.js)
+// /api/crossword/...    → Daily crossword puzzles and scoreboard (see src/crossword.js)
 
 import { playerRoute } from "./players.js";
 import { sudokuRoute } from "./sudoku.js";
 import { minesweeperRoute } from "./minesweeper.js";
+import { crosswordRoute } from "./crossword.js";
 
 import { kkRoute, KKEvent } from "./kk.js";
 export { KKEvent };
@@ -41,6 +43,10 @@ export default {
     }
     if (url.pathname.startsWith("/api/minesweeper/")) {
       const r = await minesweeperRoute(req, env, url);
+      if (r) return r;
+    }
+    if (url.pathname.startsWith("/api/crossword/")) {
+      const r = await crosswordRoute(req, env, url);
       if (r) return r;
     }
     return env.ASSETS.fetch(req);
