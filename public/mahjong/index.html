@@ -17,9 +17,11 @@ h1{font:normal clamp(2.2rem,7vw,3.8rem)/1.05 Georgia,serif;margin:4px 0 6px}.int
 .tile.blocked{background:#d8d5b5;filter:brightness(.79);cursor:default}.tile.green{color:#246440}.tile.red{color:#a12e32}.tile b{font-size:var(--mark);font-family:Georgia,serif}.tile small{font-size:var(--rank);font-weight:750;margin-top:2px}.tile.selected{background:#ffdf89;outline:2px solid #ffe4a1;outline-offset:-2px}.tile.hint{outline:2px solid #0b5a4b;outline-offset:-2px;background:#baf6d6}.tile:focus-visible{z-index:5;outline:2px solid #123c80;outline-offset:-2px}
 .status{padding:10px 12px;min-height:3em;margin:0;border-top:1px solid #577b6b;color:var(--paper);font-size:.91rem}details{margin-top:14px;color:var(--soft)}summary{cursor:pointer;min-height:32px}details p{margin:0 0 6px}
 @media(max-width:440px){.mat{padding:6px}.toolbar button,.toolbar select{padding-inline:9px}.board.classic small{margin-top:0}}
+.navrow{display:flex;justify-content:space-between;align-items:center;gap:12px}.navrow .jgp-chip{width:32px;height:32px}
+:root{--jgp-bg:#183d33;--jgp-fg:var(--paper);--jgp-muted:var(--soft);--jgp-line:#577b6b;--jgp-accent:var(--gold);--jgp-on:#1b1b1b;--jgp-field:var(--bg)}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
-</head><body><main>
-<nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <span aria-current="page">Mahjong</span></nav>
+<script src="/shared/player.js"></script></head><body><main>
+<div class="navrow"><nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <span aria-current="page">Mahjong</span></nav><span id="playerChip"></span></div>
 <header><p class="over">Solo tile matching</p><h1>Mahjong Solitaire</h1>
 <p class="intro">Clear the stack in pairs. A tile is free when nothing is on top and at least one side is open.</p></header>
 <div class="toolbar" aria-label="Game controls">
@@ -35,7 +37,7 @@ h1{font:normal clamp(2.2rem,7vw,3.8rem)/1.05 Georgia,serif;margin:4px 0 6px}.int
 <p class="status" id="status" role="status"></p>
 </section>
 <details><summary>How to play</summary><p>Tap two matching free tiles to remove them. The darker tiles are blocked. Winds and dragons match their own kind. Any two flowers match, and any two seasons match.</p><p>Every deal starts with a solution, but some moves leave you stuck. Use Undo to try another path or Hint to see an available pair. When 12 or fewer tiles remain and the board can still be cleared, Auto-finish appears. You can keep playing instead. Your game saves on this device.</p></details>
-</main><script>const layouts={
+</main><script>JGPlayer.mount(document.getElementById("playerChip"))</script><script>const layouts={
   classic:{cols:12,rows:8,layers:[[0,0,12,8],[3,1,6,6],[4,3,4,2],[5,3,2,2]]},
   quick:{cols:6,rows:6,layers:[[0,0,6,6],[1,2,4,2],[2,2,2,2]]}
 };

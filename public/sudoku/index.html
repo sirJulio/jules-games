@@ -40,9 +40,12 @@ body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-
 .wrap.side > header{grid-area:header}.wrap.side > .boardwrap{grid-area:board;align-self:start}
 .wrap.side > .tools{grid-area:tools}.wrap.side > .autocomplete{grid-area:ac}.wrap.side > .pad{grid-area:pad}.wrap.side > .foot{grid-area:foot;align-self:end}
 .wrap.side .pad{grid-template-columns:repeat(5,1fr)}
+.wrap.side header{min-width:0}.wrap.side .top{flex-wrap:wrap;row-gap:4px}
 @media (max-height:440px){.wrap.side h1{display:none}.wrap.side .tools button{padding:4px 2px}.wrap.side .pad button{padding:4px 0 2px;font-size:1.15rem}.wrap.side{row-gap:6px}.wrap.side .foot button{padding:2px 8px}}
 header{display:grid;gap:4px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.titlerow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.titlerow .jgp-chip{width:32px;height:32px;font-size:.9rem}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;flex-wrap:wrap;row-gap:4px}
 .top > div{display:flex;align-items:center;gap:2px}
 .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}.back a{color:inherit;text-decoration:none}.back a:hover,.back a:focus-visible{text-decoration:underline}
 h1{font-family:var(--display);font-size:clamp(1.6rem,5vw,2.1rem);margin:0;line-height:1.1}
@@ -168,6 +171,7 @@ dialog#settingsDlg{max-height:calc(100dvh - 32px);overflow-y:auto}
 @media (prefers-reduced-motion:reduce){.board.done .cell{animation:none}}
 @media (pointer:coarse){.foot .hintline{display:none}}
 </style>
+<script src="/shared/player.js"></script>
 <script src="engine.js"></script>
 <script src="party.js"></script>
 <script src="themes.js"></script>
@@ -184,7 +188,7 @@ dialog#settingsDlg{max-height:calc(100dvh - 32px);overflow-y:auto}
         <button id="newBtn" type="button">New game</button>
       </div>
     </div>
-    <h1>Sudoku</h1>
+    <div class="titlerow"><h1>Sudoku</h1><span id="playerChip"></span></div>
     <div class="status" aria-live="polite">
       <span id="levelLabel"><b>Medium</b></span>
       <span>Time <b id="timer">0:00</b></span>
@@ -251,7 +255,7 @@ dialog#settingsDlg{max-height:calc(100dvh - 32px);overflow-y:auto}
   <dl class="stats" id="doneStats"></dl>
   <div class="submit" id="submitBox" hidden>
     <p id="submitMsg"></p>
-    <form class="line" id="nameForm" hidden><input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name for the scoreboard"><button class="primary" type="submit">Add my score</button></form>
+    <div class="line" id="nameForm" hidden><button class="primary" type="button" id="addScoreBtn">Add my score</button></div>
   </div>
   <div class="row"><button type="button" class="ghost" id="doneShare">Send to a friend</button><button type="button" class="primary" id="doneNew">New game</button></div>
 </dialog>
@@ -715,28 +719,24 @@ function showDone() {
 }
 
 // ---------- Shared scoreboards (one per level, plus one for each day's puzzle). Stored on the server; see src/sudoku.js.
-// No accounts: this browser gets a random player id, and you pick the name shown next to your scores.
-const PLAYER_KEY = 'sudoku.player.v1', NAME_KEY = 'sudoku.name.v1';
-function playerId() {
-  let id = store.get(PLAYER_KEY, '');
-  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set(PLAYER_KEY, id); }
-  return id;
-}
+// One sign-in for every game (/shared/player.js): a player id kept in this browser and a name, optionally kept with a PIN.
+const P = window.JGPlayer;
+P.mount($('playerChip'));
+const playerId = () => P.id();
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function offerScore() {
   const box = $('submitBox'); box.hidden = false;
   if (G.submitted) { $('submitMsg').innerHTML = scoreLink('Your score is on the scoreboard.'); $('nameForm').hidden = true; wireLink(); return; }
-  const name = store.get(NAME_KEY, '');
-  if (name) { submitScore(name); return; }
+  if (P.name()) { submitScore(P.name()); return; }
   $('submitMsg').textContent = 'Put your score on the scoreboard?';
-  $('nameForm').hidden = false; $('nameInput').value = '';
+  $('nameForm').hidden = false;
 }
-$('nameForm').onsubmit = e => {
-  e.preventDefault();
-  const name = $('nameInput').value.trim().replace(/\s+/g, ' ').slice(0, 20);
-  if (!name) { $('nameInput').focus(); return; }
-  store.set(NAME_KEY, name); submitScore(name);
-};
+// Ask for a name (and optional PIN), then send the score under it
+async function signInAndSubmit(message) {
+  const p = await P.ask({ message });
+  if (p && p.name) { G.submitted = false; submitScore(p.name); }
+}
+$('addScoreBtn').onclick = () => signInAndSubmit();
 async function submitScore(name) {
   $('nameForm').hidden = true;
   $('submitMsg').textContent = 'Adding your score…';
@@ -744,6 +744,7 @@ async function submitScore(name) {
     const r = await fetch('/api/sudoku/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
       player: playerId(), name, level: G.level, daily: G.daily || null, puzzle: G.puzzle.join(''),
       score: G.score | 0, secs: Math.floor(G.elapsed), mistakes: G.mistakes | 0, hints: G.hints | 0 }) });
+    if (r.status === 409) { $('submitMsg').textContent = 'That name is kept with a PIN by someone else.'; $('nameForm').hidden = false; signInAndSubmit('That name is kept with a PIN. Enter its PIN, or choose another name.'); return; }
     if (!r.ok) throw new Error(r.status);
     G.submitted = true; save();
     const board = G.daily ? 'daily:' + G.daily : G.level;
@@ -752,7 +753,7 @@ async function submitScore(name) {
     $('submitMsg').innerHTML = scoreLink(`Added to ${where} as <b>${esc(name)}</b>${rank ? `, where you’re <b>#${rank}</b>` : ''}.`) +
       ' <button type="button" class="linkish" id="renameBtn">Not you?</button>';
     wireLink();
-    $('renameBtn').onclick = () => { store.set(NAME_KEY, ''); $('submitMsg').textContent = 'Which name should your scores show?'; $('nameForm').hidden = false; $('nameInput').value = name; $('nameInput').focus(); G.submitted = false; };
+    $('renameBtn').onclick = () => signInAndSubmit();
   } catch {
     $('submitMsg').textContent = 'Couldn’t reach the scoreboard just now. Your score is still saved on this device.';
   }

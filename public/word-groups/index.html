@@ -7,12 +7,14 @@
 <title>Word Groups · Games</title>
 <link rel="icon" href="/icons/home.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css?v=2">
+<script src="/shared/player.js"></script>
 <script type="module" src="./game.mjs?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
 </head>
 <body>
 <main>
-<nav aria-label="Breadcrumb"><div><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › Word Groups</div><span>JDUNNE GAMES</span></nav>
+<nav aria-label="Breadcrumb"><div><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › Word Groups</div><span class="navend"><span>JDUNNE GAMES</span><span id="playerChip"></span></span></nav>
+<script>JGPlayer.mount(document.getElementById("playerChip"))</script>
 <header>
 <p class="overline">THE DAILY WORD PUZZLE</p>
 <h1>Word Groups</h1>
