@@ -16,8 +16,10 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/mahjong/index.html` — Mahjong Solitaire with 48- or 144-tile deals, hints and undo. The game in progress is saved on the device.
 - `public/crossword/index.html` — the Daily Crossword (games.jdunne.au/crossword). One 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time
 - `src/crossword.js` and `src/crossword-puzzles.js` — serves the day's puzzle (never a future one) and its scoreboard; the puzzle bank is built by `scripts/crossword/`
+- `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
+- `src/players.js` — players: names kept with a PIN, and moving scores to a player
 - `wrangler.toml` — Cloudflare settings
 
 ## Deploy
@@ -52,6 +54,28 @@ To play the computer, sit at one colour and tap **Invite bot as** the other.
 ## Adding a game
 
 Put it in its own folder under `public/` (for example `public/chess/index.html`) and add a tile for it to `public/index.html`. Redeploy with `npm run deploy`.
+
+Every game uses the same sign-in. Add `<script src="/shared/player.js"></script>`, put `<span id="playerChip"></span>` in the header and call `JGPlayer.mount(document.getElementById("playerChip"))`. For scores, send `JGPlayer.id()` and `JGPlayer.name()` (call `await JGPlayer.ensure()` first to ask for a name), and on the server refuse a name kept with someone else's PIN with `nameTaken()` from `src/players.js`, answering 409. Add the new score table to `mergeScores()` in `src/players.js`, so scores follow a player who signs in on another device. Don't keep your own player id or name in localStorage.
+
+## Players
+
+One name and PIN for the whole site. A player is a random id kept in the browser (`jg.player` in localStorage) with a name. The round button at the top of each game opens a menu to change the name, keep it with a 4-digit PIN, or sign out on this device.
+
+- A name kept with a PIN belongs to that player (D1 table `players`). The same name and PIN on another device signs in as them, with their seats, scores and history. Five wrong PINs lock the name for 10 minutes.
+- Nobody else can use a kept name, in the sign-in box or on a scoreboard.
+- When someone signs in to a kept name, scores this device made under the same name (or no name) move to that player.
+- Before this, SmukkeGammon kept `bg-player`/`bg-name`/`bg-pinned`, and Sudoku, Minesweeper and Crossword kept `sudoku.player.v1`/`sudoku.name.v1`. `player.js` reads those once, and moves the other id's scores to the player it keeps (`POST /api/player/merge`, which never moves scores away from an id with a PIN). It still writes those keys, so a page not moved over yet sees the same player.
+
+```
+POST /api/player {name,pin,player,merge}   sign in, keep a name with a PIN, or move my PIN to a new name
+GET  /api/player/name?name=<n>&player=<id> {taken}
+POST /api/player/merge {from,to}
+GET  /api/player/<id>/games                a player's SmukkeGammon games
+```
+
+The Daily Crossword uses it too.
+
+Kris Kringle keeps its own PINs: each event's organiser lists the people, and each person's PIN only opens that event.
 
 ## Game history
 

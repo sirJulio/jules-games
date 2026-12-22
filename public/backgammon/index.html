@@ -225,15 +225,7 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
     <span class="modewrap" id="modeWrap" tabindex="0"><span class="pill" id="mode">Connecting…</span><span class="obslist" id="obsList" role="tooltip"></span></span>
     <div class="gearwrap">
       <div class="gearrow">
-      <button id="myNameTag" class="gear avatar" aria-haspopup="true" aria-expanded="false" aria-controls="acct" hidden></button>
-      <div id="acct" class="prefs" role="menu" hidden>
-        <p class="prefs-h" id="acctName"></p>
-        <p class="prefs-note" id="acctPin"></p>
-        <button id="acctRename" class="prefs-btn" data-t="changeName">Change my name</button>
-        <button id="acctPinBtn" class="prefs-btn"></button>
-        <button id="acctGames" class="prefs-btn" data-t="myGames">My games</button>
-        <button id="acctOut" class="prefs-btn" data-t="signOut">Sign out on this device</button>
-      </div>
+      <span id="acctMount"></span>
       <button id="gear" class="gear" aria-haspopup="true" aria-expanded="false" aria-controls="prefs" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></div>
       <div id="prefs" class="prefs" role="menu" hidden>
         <p class="prefs-h" data-t="prefShow">Show on the board</p>
@@ -257,18 +249,6 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
   <div class="status pipsrow">
     <span class="pill" id="pipPill" title="Pip count: total points each side still has to move to bear everything off"><span class="dot w"></span><span id="pipW">167</span> · <span class="dot b"></span><span id="pipB">167</span> <span data-t="pips">pips</span> <span id="pipLead"></span></span>
     <span class="pill"><span class="dot w"></span><span id="seatW">White: open</span> · <span class="dot b"></span><span id="seatB">Black: open</span></span>
-  </div>
-  <div id="namePick" class="result" style="position:fixed;z-index:19" hidden>
-    <form class="card" id="nameForm">
-      <p class="resHead" data-t="nameTitle">Your name</p>
-      <p class="resSub" data-t="nameHelp">Shown to others in this room and on the scoreboard.</p>
-      <input id="nameInput" maxlength="20" autocomplete="nickname" style="font:inherit;font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg)">
-      <label class="resSub" for="pinInput" data-t="pinLabel" style="margin-top:10px">PIN (4 digits, optional)</label>
-      <input id="pinInput" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" style="font:inherit;font-size:1.1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg);letter-spacing:.3em;width:7em;justify-self:center">
-      <p class="resSub" data-t="pinHelp">Add a PIN to keep your name. On any device, enter the same name and PIN to get your seat and scores back.</p>
-      <p class="resSub" id="pinMsg" role="alert" style="color:var(--accent)" hidden></p>
-      <div class="controls" style="justify-content:center"><button id="nameCancel" type="button" data-t="cancel">Cancel</button><button class="primary" type="submit" data-t="save">Save</button></div>
-    </form>
   </div>
   <div id="lvlPick" class="result" style="position:fixed;z-index:19" hidden>
     <div class="card">
@@ -336,6 +316,7 @@ body[data-board="danish"]{--felt:#ece5d8; --wood:#cdb38c; --pa:#9fb3bc; --pb:#c7
   </div>
 </div>
 
+<script src="/shared/player.js"></script>
 <script>
 const START=()=>{const p=Array(24).fill(0);p[23]=2;p[12]=5;p[7]=3;p[5]=5;p[0]=-2;p[11]=-5;p[16]=-3;p[18]=-5;
   return {pts:p,bar:{w:0,b:0},off:{w:0,b:0},turn:"w",rem:[],dice:[],seats:{w:null,b:null},winner:null,opening:{w:null,b:null},auto:{w:false,b:false},cube:{value:1,owner:null},offer:null,log:[["newGame"]],prev:null,
@@ -933,7 +914,7 @@ function drawCube(svg){
 
 // ---------- Player names and the room scoreboard ----------
 // Names live on each device; the room keeps names (by player id) and running scores in its shared state.
-let myName=(()=>{try{return localStorage.getItem("bg-name")||""}catch(e){return ""}})();
+let myName=JGPlayer.name();
 const scoreKey=id=>{id=String(id||"");if(!id.startsWith("bot:"))return id;const l=botLevelOf(id);return l===4?"bot":"bot"+l};
 function nameOf(id){
   if(!id)return "";
@@ -958,24 +939,17 @@ function fillScores(){
     const cells=[(i+1)+". "+(k==="bot"?botLabel("bot:#4"):/^bot\d$/.test(k)?botLabel("bot:#"+k.slice(3)):(k===me&&myName?myName:r.name||t("guest")))+(k===me?" ("+t("seatYou")+")":""),r.pts,r.won,r.played];
     cells.forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j)td.className="num";tr.append(td)});tb.append(tr)});
 }
-const pinnedName=()=>{try{return localStorage.getItem("bg-pinned")||""}catch(e){return ""}};
-function showMyName(){const el=document.getElementById("myNameTag");el.textContent=(myName.trim()[0]||"?").toUpperCase();el.hidden=!myName;el.title=myName;el.setAttribute("aria-label",myName);
-  const pinned=pinnedName()&&pinnedName().toLowerCase()===myName.toLowerCase();
-  document.getElementById("acctName").textContent=myName;
-  document.getElementById("acctPin").textContent=t(pinned?"pinOn":"pinOff");
-  document.getElementById("acctPinBtn").textContent=t(pinned?"pinOther":"pinSet")}
-const acctBox=document.getElementById("acct"),acctBtn=document.getElementById("myNameTag");
-function closeAcct(){acctBox.hidden=true;acctBtn.setAttribute("aria-expanded","false")}
-acctBtn.onclick=e=>{e.stopPropagation();const open=acctBox.hidden;try{closePrefs()}catch(x){}acctBox.hidden=!open;acctBtn.setAttribute("aria-expanded",String(open))};
-document.addEventListener("click",e=>{if(!acctBox.hidden&&!acctBox.contains(e.target))closeAcct()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!acctBox.hidden){closeAcct();acctBtn.focus()}});
-document.getElementById("acctRename").onclick=()=>{closeAcct();askName()};
-document.getElementById("acctPinBtn").onclick=()=>{closeAcct();askName();setTimeout(()=>document.getElementById("pinInput").focus(),80)};
-document.getElementById("acctGames").onclick=async()=>{closeAcct();const box=document.getElementById("gamesBody"),pan=document.getElementById("gamesPanel");
+// Name + PIN: one sign-in for every game on the site (/shared/player.js). The round button opens its menu;
+// "My games" is SmukkeGammon's own extra item.
+function showMyName(){JGPlayer.setLang(lang)}
+const closeAcct=()=>JGPlayer.closeMenus();
+JGPlayer.mount(document.getElementById("acctMount"),{buttonClass:"gear avatar",menuClass:"prefs",itemClass:"prefs-btn",
+  onOpen:()=>{try{closePrefs()}catch(x){}},extra:[{label:()=>t("myGames"),onClick:showGames}]});
+async function showGames(){const box=document.getElementById("gamesBody"),pan=document.getElementById("gamesPanel");
   box.textContent=t("gamesLoading");pan.hidden=false;let list=[];
   try{list=await (await fetch("/api/player/"+encodeURIComponent(me)+"/games")).json()}catch(e){}
   box.textContent="";
-  const pinned=pinnedName()&&pinnedName().toLowerCase()===myName.toLowerCase();
+  const pinned=JGPlayer.pinned();
   if(!pinned){const p=document.createElement("p");p.className="prefs-note";p.textContent=t("gamesNote");box.append(p)}
   if(!list.length){const p=document.createElement("p");p.textContent=t("gamesNone");box.append(p);return}
   for(const g of list){const iw=g.white_id===me,won=(g.winner==="white")===iw,opp=iw?g.black_name:g.white_name;
@@ -984,36 +958,18 @@ document.getElementById("acctGames").onclick=async()=>{closeAcct();const box=doc
     row.append((won?"✓ "+t("gWon"):"✗ "+t("gLost"))+(g.points>1?" ("+g.points+")":"")+" "+t("gVs")+" "+(opp||"?")+" · "+d.toLocaleDateString(lang==="da"?"da-DK":"en-AU")+" · ");
     const r=document.createElement("a");r.href="/backgammon/?room="+encodeURIComponent(g.room);r.textContent=t("gRoom")+" "+g.room;row.append(r);
     if(g.has_file){const a=document.createElement("a");a.href="/api/room/"+encodeURIComponent(g.room)+"/game/"+encodeURIComponent(g.id)+".mat";a.textContent=t("gFile");row.append(" · ",a)}
-    box.append(row)}};
+    box.append(row)}}
 document.getElementById("gamesClose").onclick=()=>{document.getElementById("gamesPanel").hidden=true};
-document.getElementById("acctOut").onclick=()=>{closeAcct();
-  try{localStorage.removeItem("bg-player");localStorage.removeItem("bg-name");localStorage.removeItem("bg-pinned")}catch(e){}
-  me=playerId();myName="";showMyName();send({type:"hello",player:me,name:""});render();askName()};
-function askName(){
-  const box=document.getElementById("nameInput");box.value=myName;document.getElementById("namePick").hidden=false;
-  setTimeout(()=>box.focus(),50);
-}
-async function saveName(){
-  let v=document.getElementById("nameInput").value.trim().replace(/\s+/g," ").slice(0,20);
-  const pinEl=document.getElementById("pinInput"),pin=pinEl.value.trim(),pm=document.getElementById("pinMsg");pm.hidden=true;
-  const say=m=>{pm.textContent=m;pm.hidden=false};
-  if(!pin&&pinnedName()&&pinnedName().toLowerCase()!==v.toLowerCase()&&pinnedName().toLowerCase()===myName.toLowerCase())return say(t("pinRename"));
-  if(pin){
-    if(!/^\d{4}$/.test(pin)||!v)return say(t("pinBad"));
-    let r,j;try{r=await fetch("/api/player",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:v,pin,player:me})});j=await r.json()}catch(e){return say(t("pinOffline"))}
-    if(r.status===403)return say(t("pinWrong"));if(r.status===429)return say(t("pinLocked",j.wait||10));if(!r.ok||!j.player)return say(t("pinOffline"));
-    v=j.name||v;pinEl.value="";try{localStorage.setItem("bg-pinned",v)}catch(e){}
-    if(j.player!==me){me=j.player;try{localStorage.setItem("bg-player",me)}catch(e){}}
-  }
-  if(!v)v=t("guest")+" "+String(me||"").slice(-3).toUpperCase();
-  myName=v;try{localStorage.setItem("bg-name",v)}catch(e){}
-  document.getElementById("namePick").hidden=true;showMyName();
+function askName(){JGPlayer.ask()}
+// A new name, PIN or player (from this page, another game's tab, or signing out): tell the room
+JGPlayer.onChange(p=>{
+  me=p.id;myName=p.name;
   send({type:"hello",player:me,name:myName});
   // keep the room's name list current if I'm already known there
-  if(mode==="online"&&(S.seats.w===me||S.seats.b===me||(S.names&&S.names[me]))){const n=withMyName(clone(S));
+  if(mode==="online"&&myName&&(S.seats.w===me||S.seats.b===me||(S.names&&S.names[me]))){const n=withMyName(clone(S));
     if(n.scores&&n.scores[me])n.scores[me]=Object.assign({},n.scores[me],{name:myName});commit(n)}
   render();
-}
+});
 
 // ---------- drawing ----------
 const W=36,X0=10,BARW=40,TRAY=482;
@@ -1797,7 +1753,7 @@ document.getElementById("again").onclick=()=>{aiGame++;setThinking("");const n=S
 document.getElementById("look").onclick=()=>{resultDismissed=true;render()};
 
 function send(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false}
-function playerId(){try{let id=localStorage.getItem("bg-player");if(!id){id="p"+Math.random().toString(36).slice(2,12);localStorage.setItem("bg-player",id)}return id}catch(e){return "p"+Math.random().toString(36).slice(2,12)}}
+function playerId(){return JGPlayer.id()}
 const arrivedQuery=new URLSearchParams(location.search);
 const askLanguage=!arrivedQuery.get("room")||arrivedQuery.has("join");
 function roomCode(){
@@ -1855,11 +1811,6 @@ document.getElementById("langBtn").onclick=()=>{closePrefs();document.getElement
 applyStatic();
 if(!STR[lang]||askLanguage)document.getElementById("langPick").hidden=false;
 else if(!myName)askName();
-document.getElementById("nameForm").addEventListener("submit",e=>{e.preventDefault();saveName()});
-// Cancel: close the box and keep things exactly as they were
-function cancelName(){document.getElementById("namePick").hidden=true;document.getElementById("pinInput").value="";document.getElementById("pinMsg").hidden=true}
-document.getElementById("nameCancel").onclick=cancelName;
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.getElementById("namePick").hidden)cancelName()});
 // ---------- Preferences: each viewer's own, kept on this device ----------
 function applyTracker(){applyPrefs()}
 const BOARDS=["wood","danish","modern","flat"],BLABEL={wood:"bsWood",danish:"bsDanish",modern:"bsModern",flat:"bsFlat"};
