@@ -64,7 +64,7 @@ def fill(slots, used, rng, budget=[0]):
         d, cells = slots[i]; L = len(cells)
         sets = [idx.get((L, k, grid[x]), set()) for k, x in enumerate(cells) if x in grid]
         base = min(sets, key=len) if sets else bylen.get(L, [])
-        res = [w for w in base if all(w in s for s in sets) and w not in mine and (w not in used if L > 3 else used3.get(w, 0) < 2)]
+        res = [w for w in base if all(w in s for s in sets) and w not in mine and w + 'S' not in mine and not (w[-1] == 'S' and w[:-1] in mine) and (w not in used if L > 3 else used3.get(w, 0) < 2)]
         return res
     def rec():
         budget[0] += 1
