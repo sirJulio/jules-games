@@ -77,7 +77,7 @@ https://games.jdunne.au/api/sudoku/scores?board=daily:2026-12-04
 ## Daily Crossword
 
 Puzzle No. 1 is 8 December 2026; each day after is the next puzzle from the bank in `src/crossword-puzzles.js`
-(30 puzzles, then it starts over). See `scripts/crossword/README.md` for how puzzles are made and added.
+(60 puzzles, up to 5 February 2027, then it starts over). See `scripts/crossword/README.md` for how puzzles are made and added.
 Finished solves without reveals go on that day's scoreboard (D1 table `crossword_scores`, created on first use).
 
 ```

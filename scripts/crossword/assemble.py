@@ -1,8 +1,8 @@
 # Joins bank.jsonl (grids) and clues*.txt into src/crossword-puzzles.js
-import json, sys, re
+import glob, json, re, sys
 bank = [json.loads(l) for l in open('bank.jsonl')]
 clues = {}; cur = None
-for f in ('clues1.txt', 'clues2.txt'):
+for f in sorted(glob.glob('clues*.txt')):
     for line in open(f):
         line = line.rstrip('\n')
         if line.startswith('## '): cur = int(line[3:]); clues[cur] = []; continue
