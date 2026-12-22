@@ -31,22 +31,25 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);-webkit-tap-highlight-color:transparent;
   padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.wrap{max-width:540px;margin:0 auto;display:grid;gap:10px}
+.wrap{max-width:540px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+/* Nothing may be wider than the screen: every row shrinks to fit rather than pushing the page sideways. */
+html,body{overflow-x:hidden}
+.wrap > *{min-width:0}
 /* The board is sized by fitBoard() so the whole game fits the window without scrolling. */
 .boardwrap{width:var(--boardSize,100%);justify-self:center}
 /* Wide, short windows (phones on their side, laptops): board on the left, everything else beside it. */
-.wrap.side{max-width:1100px;grid-template-columns:auto minmax(250px,400px);column-gap:20px;align-content:start;
+.wrap.side{max-width:1100px;grid-template-columns:auto minmax(0,400px);column-gap:20px;align-content:start;
   grid-template-areas:"board header" "board tools" "board ac" "board pad" "board foot";grid-template-rows:auto auto auto auto 1fr;justify-content:center}
 .wrap.side > header{grid-area:header}.wrap.side > .boardwrap{grid-area:board;align-self:start}
 .wrap.side > .tools{grid-area:tools}.wrap.side > .autocomplete{grid-area:ac}.wrap.side > .pad{grid-area:pad}.wrap.side > .foot{grid-area:foot;align-self:end}
-.wrap.side .pad{grid-template-columns:repeat(5,1fr)}
-.wrap.side header{min-width:0}.wrap.side .top{flex-wrap:wrap;row-gap:4px}
+.wrap.side .pad{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-height:440px){.wrap.side h1{display:none}.wrap.side .tools button{padding:4px 2px}.wrap.side .pad button{padding:4px 0 2px;font-size:1.15rem}.wrap.side{row-gap:6px}.wrap.side .foot button{padding:2px 8px}}
 header{display:grid;gap:4px}
+.wrap.side header{min-width:0}
 .titlerow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .titlerow .jgp-chip{width:32px;height:32px;font-size:.9rem}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;flex-wrap:wrap;row-gap:4px}
-.top > div{display:flex;align-items:center;gap:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;white-space:nowrap}
+.top > div{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px;margin-left:auto}
 .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--fg)}.back a{color:inherit;text-decoration:none}.back a:hover,.back a:focus-visible{text-decoration:underline}
 h1{font-family:var(--display);font-size:clamp(1.6rem,5vw,2.1rem);margin:0;line-height:1.1}
 .status{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -101,16 +104,17 @@ button:disabled{opacity:.4;cursor:default}
 .cover p{margin:0;color:var(--muted)}
 .cover h2{font-family:var(--display);margin:0;font-size:1.5rem}
 
-.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.tools button{display:grid;justify-items:center;gap:2px;padding:8px 4px;font-size:.75rem;line-height:1.15;text-align:center;color:var(--muted)}
+.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tools button{display:grid;justify-items:center;gap:2px;padding:8px 2px;min-width:0;overflow-wrap:anywhere;font-size:.75rem;line-height:1.15;text-align:center;color:var(--muted)}
 .tools button svg{width:22px;height:22px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
 .tools button[aria-pressed="true"] svg{stroke:var(--onAccent)}
-.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+@media (max-width:380px){.pad{gap:4px}.tools{gap:4px}}
 .autocomplete{width:100%;padding:12px;font-size:1rem;animation:acIn .35s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes acIn{from{transform:scale(.85);opacity:0}}
 @media (prefers-reduced-motion:reduce){.autocomplete{animation:none}}
-.pad button{padding:10px 0 6px;font-size:clamp(1.2rem,5.4vw,1.6rem);font-weight:600;display:grid;justify-items:center;gap:1px;color:var(--entry)}
+.pad button{min-width:0;padding:10px 0 6px;font-size:clamp(1.2rem,5.4vw,1.6rem);font-weight:600;display:grid;justify-items:center;gap:1px;color:var(--entry)}
 .pad button small{font-size:.65rem;color:var(--muted);font-weight:400}
 .pad button.full{opacity:.35}
 .notesmode .pad button{color:var(--note)}
