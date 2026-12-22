@@ -301,7 +301,7 @@ async function load(date) {
   if (empty) { cur = empty.cells.find(c => !S.letters[c]); dir = empty.d; }
   paused = false; $('cover').hidden = true; $('grid').hidden = false;
   render();
-  if (S.done) { $('timer').textContent = fmt(S.elapsed); $('grid').classList.add('solved'); }
+  if (S.done) { $('timer').textContent = fmt(S.elapsed); $('grid').classList.add('solved'); sendUnsent(); }
   else startClock();
   $('newDay').hidden = true;
 }
@@ -505,23 +505,42 @@ async function signInAndSubmit(message) {
   const p = await PL.ask({ message });
   if (p && p.name) { S.submitted = false; submitScore(p.name); }
 }
-$('addScoreBtn').onclick = () => signInAndSubmit();
+let nameRefused = false;   // the last try was turned down because the name is kept with someone else's PIN
+$('addScoreBtn').onclick = () => PL.name() && !nameRefused ? submitScore(PL.name()) : signInAndSubmit();
+// Sends a finished time. S.submitted is only set once the server has it, so anything unsent can go later.
+// Resolves to 'ok', 'taken' (name kept with someone else's PIN) or 'failed'.
+async function sendScore(name, tries = 1) {
+  const p = P, s = S;      // the player may open another puzzle while this is on its way
+  for (let i = 0; i < tries; i++) {
+    if (i) await new Promise(done => setTimeout(done, 1500 * i));
+    try {
+      const r = await fetch('/api/crossword/score', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ player: playerId(), name, date: p.date, secs: Math.max(15, Math.floor(s.elapsed)), checks: s.checks | 0 }) });
+      nameRefused = r.status === 409;
+      if (nameRefused) return 'taken';
+      if (r.ok) { s.submitted = true; store.set(saveKey(p.date), s); return 'ok'; }
+    } catch {}
+  }
+  return 'failed';
+}
+const unsent = () => !!S && S.done && !S.submitted && !S.reveals;
+// A time that never reached the scoreboard (connection dropped, page closed too soon) goes when the puzzle is next opened or the phone is back online.
+async function sendUnsent() {
+  if (!unsent() || !PL.name() || $('doneDlg').open) return;
+  const time = fmt(S.elapsed);
+  if (await sendScore(PL.name()) === 'ok') toast(`Your time, ${time}, is now on the scoreboard.`);
+}
+addEventListener('online', sendUnsent);
 async function submitScore(name) {
   $('nameForm').hidden = true; $('submitMsg').textContent = 'Adding your time…';
-  try {
-    const r = await fetch('/api/crossword/score', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ player: playerId(), name, date: P.date, secs: Math.max(15, Math.floor(S.elapsed)), checks: S.checks | 0 }) });
-    if (r.status === 409) { $('submitMsg').textContent = 'That name is kept with a PIN by someone else.'; $('nameForm').hidden = false; signInAndSubmit('That name is kept with a PIN. Enter its PIN, or choose another name.'); return; }
-    if (!r.ok) throw new Error(r.status);
-    S.submitted = true; save();
-    const d = await fetchBoard(P.date).catch(() => null);
-    const rank = d && (d.top.find(x => x.me) || d.mine || {}).rank;
-    $('submitMsg').innerHTML = scoreLink(`Added as <b>${esc(name)}</b>${rank ? `, where you’re <b>#${rank}</b> of ${d.players}` : ''}.`) + ' <button type="button" class="linkish" id="renameBtn">Not you?</button>';
-    wireLink();
-    $('renameBtn').onclick = () => signInAndSubmit();
-  } catch {
-    $('submitMsg').textContent = 'Couldn’t reach the scoreboard just now. Your finish is still saved on this device.';
-  }
+  const date = P.date, sent = await sendScore(name, 3);
+  if (sent === 'taken') { $('submitMsg').textContent = 'That name is kept with a PIN by someone else.'; $('nameForm').hidden = false; signInAndSubmit('That name is kept with a PIN. Enter its PIN, or choose another name.'); return; }
+  if (sent === 'failed') { $('submitMsg').textContent = 'Couldn’t reach the scoreboard just now. Your time is saved on this device and will be sent next time you open this puzzle.'; $('nameForm').hidden = false; return; }
+  const d = await fetchBoard(date).catch(() => null);
+  const rank = d && (d.top.find(x => x.me) || d.mine || {}).rank;
+  $('submitMsg').innerHTML = scoreLink(`Added as <b>${esc(name)}</b>${rank ? `, where you’re <b>#${rank}</b> of ${d.players}` : ''}.`) + ' <button type="button" class="linkish" id="renameBtn">Not you?</button>';
+  wireLink();
+  $('renameBtn').onclick = () => signInAndSubmit();
 }
 function scoreLink(t) { return `${t} <button type="button" class="linkish" id="seeBoard">See the scoreboard</button>`; }
 function wireLink() { const b = $('seeBoard'); if (b) b.onclick = () => { $('doneDlg').close(); openScores(P.date); }; }
@@ -536,6 +555,7 @@ async function openScores(date) {
   $('sbBody').innerHTML = '<p>Loading…</p>'; $('sbNote').textContent = '';
   if (!$('scoresDlg').open) $('scoresDlg').showModal();
   try {
+    if (date === P?.date && unsent() && PL.name()) await sendScore(PL.name());
     const d = await fetchBoard(date);
     if (!d.top.length) $('sbBody').innerHTML = '<p>Nobody has finished this one yet. Be the first!</p>';
     else {
@@ -544,7 +564,19 @@ async function openScores(date) {
         d.top.map(row).join('') + (d.mine ? `<tr class="gap"><td colspan="4">⋯</td></tr>${row(d.mine)}` : '') + '</tbody></table>';
     }
     $('sbNote').textContent = `Quickest solves without reveals. ${d.players} player${d.players === 1 ? '' : 's'} so far.`;
+    const why = date === P?.date ? whyNotListed() : '';
+    if (why) $('sbNote').insertAdjacentHTML('afterbegin', `<b>${why}</b><br>`);
   } catch { $('sbBody').innerHTML = '<p>Couldn’t load the scoreboard just now. Try again in a moment.</p>'; }
+}
+// Why this puzzle's own time isn't on the board, for someone who has filled it in.
+function whyNotListed() {
+  if (S.submitted) return '';
+  if (S.done) return S.reveals ? 'You revealed letters in this one, so your time isn’t listed.'
+    : !PL.name() ? 'Sign in with the round button at the top, then open this again to add your time.'
+    : nameRefused ? 'Your name is kept with someone else’s PIN. Sign in with the round button at the top to add your time.'
+    : 'Your time hasn’t been sent yet. Open this again in a moment.';
+  const full = S.letters.every((l, i) => l || P.isBlock(i));
+  return full ? 'Your grid is full, but something isn’t right yet. Try Check grid.' : '';
 }
 $('scoresBtn').onclick = () => openScores();
 
