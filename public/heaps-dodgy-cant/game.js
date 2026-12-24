@@ -116,8 +116,8 @@ function minutes(g) {
 }
 const pips = (n, max, k, label, mark) => `<div class="track"><span>${label}: ${n} of ${max}</span><div class="pips ${k}" style="--n:${max}" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? "on" : ""}">${i < n ? mark : ""}</i>`).join("")}</div></div>`;
 
-const FEEL = ["Boycott!", "On the nose", "Iffy", "Not bad", "Pretty good", "Loved", "National treasure"];
-const brand = (g) => `<div class="brand ${g.mood ? "" : "boycott"}"><span>Brand sentiment: <b>${g.mood} of ${g.moodMax}</b></span><span class="dots" aria-hidden="true">${Array.from({ length: g.moodMax }, (_, i) => `<i class="${i < g.mood ? "on" : ""}"></i>`).join("")}</span><span>${FEEL[g.mood]}${g.mood ? "" : ` Shares drop $${g.boycott} a meeting.`}</span></div>`;
+const FEEL = ["Boycott!", "On the nose", "Iffy", "Not bad", "Pretty good", "Loved", "Adored"];
+const brand = (g) => `<div class="brand ${g.mood ? "" : "boycott"}" role="img" aria-label="Brand sentiment ${g.mood} out of ${g.moodMax}: ${FEEL[g.mood]}"><span>Brand sentiment</span><span class="dots">${Array.from({ length: g.moodMax }, (_, i) => `<i class="${i < g.mood ? "on" : ""}"></i>`).join("")}</span><span>${FEEL[g.mood]}</span></div>`;
 
 function chart(g) {
   const W = innerWidth >= 860 ? 540 : Math.max(180, Math.min(620, innerWidth - 150)), H = 62, max = Math.max(g.line + 1, ...g.prices), pts = g.prices.slice(-16), E = W - 74, x = (i) => 4 + i * ((E - 12) / Math.max(7, pts.length - 1)), y = (v) => H - 5 - (v / max) * (H - 14);
