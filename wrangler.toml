@@ -25,6 +25,15 @@ class_name = "KKEvent"
 tag = "v2"
 new_sqlite_classes = ["KKEvent"]
 
+# Heaps Dodgy Can't boardrooms, one Durable Object per room code (src/dodgy/room.js)
+[[durable_objects.bindings]]
+name = "BOARDROOMS"
+class_name = "BoardRoom"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["BoardRoom"]
+
 # Players (name + PIN). Table "players"; see claim() in src/worker.js
 [[d1_databases]]
 binding = "DB"
@@ -43,6 +52,10 @@ class_name = "GameRoom"
 [[env.sandbox.durable_objects.bindings]]
 name = "EVENTS"
 class_name = "KKEvent"
+
+[[env.sandbox.durable_objects.bindings]]
+name = "BOARDROOMS"
+class_name = "BoardRoom"
 
 [[env.sandbox.d1_databases]]
 binding = "DB"
