@@ -3,8 +3,8 @@
 import { GOOD, DODGY, LINES, PLACARDS, COMPANIES, HEADLINES } from "./words.js";
 
 export const CANTS = { 5: 2, 6: 2, 7: 3, 8: 3, 9: 4, 10: 4 };          // can'ts in total, ringleader included
-export const START = { 5: 7, 6: 6, 7: 8, 8: 8, 9: 10, 10: 9 };         // starting share price
-export const X_LINE = { 5: 3, 6: 3, 7: 5, 8: 3, 9: 6, 10: 4 };         // "too big to fail": the ringleader can become X from this price
+export const START = { 5: 7, 6: 6, 7: 8, 8: 8, 9: 12, 10: 10 };         // starting share price
+export const X_LINE = { 5: 3, 6: 2, 7: 5, 8: 3, 9: 8, 10: 5 };         // "too big to fail": the ringleader can become X from this price
 export const X_AFTER = 3;                                               // ...once this many dodgy policies have passed
 export const WIN = 7;                                                   // good policies for the cans to win
 export const LIMIT = 5;                                                 // dodgy policies before the emergency AGM
