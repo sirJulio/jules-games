@@ -119,13 +119,14 @@ header{display:flex;gap:12px;align-items:center;padding:14px 16px 10px}
 h2,h3,p{margin:0}h2{font-size:20px;line-height:1.2}h3{font-size:16px;display:flex;justify-content:space-between;gap:10px;padding:14px 0 2px}h3 span,.sub{font-size:14px;font-weight:400;color:#4f5c54}
 .pins{margin-left:auto;display:flex;gap:2px}.pins svg{width:38px;height:38px}
 .shelf{overflow-y:auto;padding:0 12px 14px 16px;flex:1;overscroll-behavior:contain;border-top:1px solid #dde3de}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px}
 button{font:inherit;color:inherit;cursor:pointer}
 .b{border:0;background:none;padding:4px 2px;border-radius:12px}.b svg{display:block;width:100%;max-width:84px;margin:auto}
 .b.no svg{filter:grayscale(1);opacity:.3}.b[aria-pressed=true]{background:#dfeae3}
 button:focus-visible{outline:3px solid #2f5d4a;outline-offset:1px}
 footer{background:#e3ece6;padding:12px 16px max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 footer div{flex:1 1 210px;min-height:66px}footer p{font-size:15px}footer .sub{font-size:14px}
+.x{border:0;background:none;width:44px;height:44px;margin:-6px -8px -6px 0;border-radius:50%;font-size:26px;line-height:1}
 .btn{min-height:44px;border-radius:999px;border:1px solid #9fb0a5;background:none;padding:0 18px;font-weight:600;font-size:15px}
 .btn.go{background:#2f5d4a;border-color:#2f5d4a;color:#fff}.btn:disabled{background:#cfd8d2;border-color:#cfd8d2;color:#4a554e;cursor:default}
 </style><button type="button" class="toast" role="status" popover="manual"></button>`;
@@ -157,8 +158,9 @@ let dlg = null, cur = null;
 function open() {
   if (dlg) return;
   dlg = document.createElement("dialog"); dlg.setAttribute("aria-labelledby", "t");
-  dlg.innerHTML = `<header><div><h2 id="t"></h2><p class="sub" id="n"></p></div><span class="pins"></span></header><div class="shelf"></div><footer></footer>`;
+  dlg.innerHTML = `<header><div><h2 id="t"></h2><p class="sub" id="n"></p></div><span class="pins"></span><button type="button" class="x" id="x" aria-label="${t("close")}">×</button></header><div class="shelf"></div><footer></footer>`;
   root.append(dlg);
+  dlg.querySelector("#x").onclick = () => dlg.close();
   dlg.addEventListener("close", () => { dlg.remove(); dlg = null; cur = null; });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
   // games listen for keys on the whole page; the shelf keeps its own
@@ -169,7 +171,7 @@ function draw() {
   const m = me(), q = (s) => dlg.querySelector(s), total = BADGES.size;
   const focus = root.activeElement?.dataset?.id;
   const got = [...BADGES.keys()].filter((id) => m.have[id]).length, name = P.name();
-  q("#t").textContent = name ? `${name}${/s$/i.test(name) && da() ? "'" : da() ? "s" : "'s"} ${t("title")}` : t("mine");
+  q("#t").textContent = name ? `${name}${/s$/i.test(name) ? "'" : da() ? "s" : "'s"} ${t("title")}` : t("mine");
   q("#n").textContent = t("count", got, total);
   q(".pins").innerHTML = m.pins.map((id) => BADGES.get(id)).filter(Boolean).map((b) => badgeSvg(b, b.colour)).join("");
   q(".shelf").innerHTML = GROUPS.map((g) => `<h3>${esc(g.name)}<span>${g.badges.filter((b) => m.have[b.id]).length} / ${g.badges.length}</span></h3><div class="grid">${g.badges.map((b) =>
@@ -179,8 +181,7 @@ function draw() {
   const b = BADGES.get(cur), at = b && m.have[cur], pinned = m.pins.includes(cur);
   q("footer").innerHTML = (b ? `<div><b>${esc(b.name)}</b> <span class="sub">${t(b.tier)}</span><p>${esc(b.how)}</p><p class="sub">${at ? `${t("on")} ${new Date(at).toLocaleDateString(da() ? "da-DK" : "en-AU", { day: "numeric", month: "long", year: "numeric" })}` : t("not")}</p></div>` +
       (at ? `<button type="button" class="btn go" id="pin" ${!pinned && m.pins.length > 2 ? "disabled" : ""}>${pinned ? t("unpin") : m.pins.length > 2 ? t("full") : t("pin")}</button>` : "")
-    : `<div><p>${t("hint")}</p>${P.pinned() ? "" : `<p class="sub">${t("keep")}</p>`}</div>`) + `<button type="button" class="btn" id="x">${t("close")}</button>`;
-  q("#x").onclick = () => dlg.close();
+    : `<div><p>${t("hint")}</p>${P.pinned() ? "" : `<p class="sub">${t("keep")}</p>`}</div>`);
   if (q("#pin")) q("#pin").onclick = () => pinTo(pinned ? m.pins.filter((x) => x !== cur) : [...m.pins, cur]);
 }
 async function pinTo(pins) {
