@@ -25,7 +25,7 @@ test("bots finish legal games at every board size", () => {
   for (let n = 5; n <= 10; n++) for (let k = 0; k < 12; k++) {
     const g = play(n, n * 1000 + k, (g) => {
       const inHands = g.phase === "movers" ? g.cur.movers.reduce((x, i) => x + (g.cur.sent[i] ? 1 : 2), 0) : g.phase === "chair" ? 2 : 0;
-      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 22, "a policy went missing in " + g.phase);
+      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 23, "a policy went missing in " + g.phase);
       assert.ok(g.price > 0);
     });
     assert.ok(g.result.side === "cans" || g.result.side === "cants");
@@ -60,12 +60,13 @@ test("the ringleader doesn't know the can'ts, but they know the ringleader; audi
   assert.equal(E.view(g, cant).auditResult.result, "can");
 });
 
-test("rebrand: only a can't in the chair, only at the line", () => {
+test("becoming X: only the ringleader, in the chair, at the line, after three dodgy policies", () => {
   const g = E.newGame(people(5), rng(9)); g.phase = "pick";
-  const can = g.seats.findIndex((s) => s.role === "can"), cant = g.seats.findIndex((s) => s.role === "cant");
-  g.price = g.line; g.chair = can; assert.throws(() => E.act(g, can, { do: "rebrand" }));
-  g.chair = cant; g.price = g.line - 1; assert.throws(() => E.act(g, cant, { do: "rebrand" }));
-  g.price = g.line; E.act(g, cant, { do: "rebrand" }); assert.equal(g.result.how, "rebrand"); assert.ok(g.result.x);
+  const can = g.seats.findIndex((s) => s.role === "can"), cant = g.seats.findIndex((s) => s.role === "cant"), heaps = g.seats.findIndex((s) => s.role === "heaps");
+  const no = (i) => { g.chair = i; assert.throws(() => E.act(g, i, { do: "rebrand" })); };
+  g.price = g.line; g.bad = E.X_AFTER; no(can); no(cant);
+  g.price = g.line - 1; no(heaps); g.price = g.line; g.bad = E.X_AFTER - 1; no(heaps);
+  g.bad = E.X_AFTER; E.act(g, heaps, { do: "rebrand" }); assert.equal(g.result.how, "rebrand"); assert.ok(g.result.x);
 });
 
 test("sacked people can only hold up signs", () => {
@@ -80,6 +81,17 @@ test("the winning good policy wins even at $0, and any earlier $0 loses", () => 
     const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.good = good; g.price = 1;
     const c = { text: "x", d: -1 }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, card: c }, { from: 2, card: { text: "y", d: 1 } }] };
     E.act(g, 0, { do: "pass", card: 0 }); assert.equal(g.result.side, side);
+  }
+});
+
+test("sacking a can passes a dodgy policy; sacking a dodgy can't doesn't", () => {
+  for (const [role, bad0, phase] of [["can", 1, "pick"], ["can", 4, "agm"], ["cant", 1, "pick"]]) {
+    const g = E.newGame(people(7), rng(4)), t = g.seats.findIndex((s) => s.role === role);
+    g.bad = bad0; g.price = 5; g.history = [{}]; g.spill = { by: 0, target: t }; g.phase = "spill"; g.chair = (t + 1) % 7; g.votes = {};
+    for (const i of E.alive(g)) E.act(g, i, { do: "vote", yes: true });
+    E.next(g, rng(1));
+    assert.equal(g.phase, phase); assert.equal(g.bad, bad0 + (role === "can" ? 1 : 0)); assert.equal(g.price > 5, role === "can");
+    assert.equal(g.deck.length + g.binned.length, role === "can" ? 22 : 23);
   }
 });
 

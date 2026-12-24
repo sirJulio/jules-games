@@ -118,8 +118,8 @@ const pips = (n, max, k, label, mark) => `<div class="track"><span>${label}: ${n
 
 function chart(g) {
   const W = innerWidth >= 860 ? 540 : Math.max(180, Math.min(620, innerWidth - 150)), H = 62, max = Math.max(g.line + 1, ...g.prices), pts = g.prices.slice(-16), E = W - 74, x = (i) => 4 + i * ((E - 12) / Math.max(7, pts.length - 1)), y = (v) => H - 5 - (v / max) * (H - 14);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Share price. Too big to fail at $${g.line}, taken over at $0.">
-    <line x1="0" x2="${E}" y1="${y(g.line)}" y2="${y(g.line)}" stroke="#ffc62b" stroke-dasharray="4 3"/><text x="${E + 5}" y="${y(g.line) - 1}">$${g.line} too big</text><text x="${E + 5}" y="${y(g.line) + 10}">to fail</text>
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Share price. Too big to fail at $${g.line} once ${g.xAfter} dodgy policies have passed, taken over at $0.">
+    <g opacity="${g.bad >= g.xAfter ? 1 : 0.55}"><line x1="0" x2="${E}" y1="${y(g.line)}" y2="${y(g.line)}" stroke="#ffc62b" stroke-dasharray="4 3"/><text x="${E + 5}" y="${y(g.line) - 6}">$${g.line} too big</text><text x="${E + 5}" y="${y(g.line) + 4}">to fail</text></g>
     <line x1="0" x2="${E}" y1="${y(0)}" y2="${y(0)}" stroke="#ff7ba4"/><text x="${E + 5}" y="${y(0) + 3}">$0 taken over</text>
     <polyline fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => x(i) + "," + y(p)).join(" ")}"/><circle cx="${x(pts.length - 1)}" cy="${y(pts[pts.length - 1])}" r="4.5" fill="#fff"/></svg>`;
 }
@@ -166,20 +166,20 @@ function stage(m, g) {
       const mates = g.seats.map((s, i) => [s, i]).filter(([s, i]) => i !== g.me && s.role);
       const others = g.cants - 1;
       const text = {
-        can: `<h2 class="goodtext">You're a can.</h2><p>Pass six good policies, or get the heaps dodgy can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p>`,
-        cant: `<h2 class="dodgytext">You're a dodgy can't.</h2><p>Pretend to be a can. Your people: ${mates.map(([s, i]) => `<b>${nm(g, i)}</b>${s.role === "heaps" ? " (the heaps dodgy can't, who doesn't know you're helping)" : ""}`).join(", ")}.</p>`,
-        heaps: `<h2 class="dodgytext">You're the heaps dodgy can't.</h2><p>Don't get caught. ${others === 1 ? "One dodgy can't is" : others + " dodgy can'ts are"} on your side and know who you are, but you don't know them. An audit will show you as a can.</p>`,
+        can: `<h2 class="goodtext">You're a can.</h2><p>Pass six good policies, or get the heaps dodgy can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p><p>Once ${g.xAfter} dodgy policies have passed, don't let the heaps dodgy can't take the chair with shares at $${g.line} or more.</p>`,
+        cant: `<h2 class="dodgytext">You're a dodgy can't.</h2><p>Pretend to be a can. Your people: ${mates.map(([s, i]) => `<b>${nm(g, i)}</b>${s.role === "heaps" ? " (the heaps dodgy can't, who doesn't know you're helping)" : ""}`).join(", ")}.</p><p>Once ${g.xAfter} dodgy policies have passed, the heaps dodgy can't can win from the chair if shares are at $${g.line} or more. Help get them there without giving them away.</p>`,
+        heaps: `<h2 class="dodgytext">You're the heaps dodgy can't.</h2><p>Don't get caught. ${others === 1 ? "One dodgy can't is" : others + " dodgy can'ts are"} on your side and know who you are, but you don't know them. An audit will show you as a can.</p><p><b>Your big move:</b> once ${g.xAfter} dodgy policies have passed, take the chair with shares at $${g.line} or more and you can rename the company "X" and win.</p>`,
       }[me.role];
       return text + (mine ? `<button class="btn go" data-k="ready">Take my seat</button>` : `<p class="small">${wait(g)}</p>`);
     }
     case "pick":
-      if (!mine) return head(`${chair} is in the chair`, "They're choosing two movers to bring policies to the table.");
-      return head("You're in the chair", "Tap two people to be this meeting's movers.") + (g.canRebrand ? `<button class="btn bad" data-k="rebrand">Rename the company "X" and win</button>` : "") + `<button class="btn go" data-k="movers" ${ui.pick.length === 2 ? "" : "disabled"}>${ui.pick.length === 2 ? `Put up ${names(g, ui.pick)}` : `Choose ${2 - ui.pick.length} more`}</button>`;
+      if (!mine) return head(`${chair} is in the chair`, g.xReady ? `If they're the heaps dodgy can't, they can become X and win right now.` : "They're choosing two movers to bring policies to the table.");
+      return head("You're in the chair", "Tap two people to be this meeting's movers." + (me.role === "heaps" && !g.canRebrand && g.bad >= g.xAfter ? ` Shares need to be at $${g.line} before you can become X.` : "")) + (g.canRebrand ? `<button class="btn bad" data-k="rebrand">Rename the company "X" and win</button>` : "") + `<button class="btn go" data-k="movers" ${ui.pick.length === 2 ? "" : "disabled"}>${ui.pick.length === 2 ? `Put up ${names(g, ui.pick)}` : `Choose ${2 - ui.pick.length} more`}</button>`;
     case "vote":
       return head(`${chair} puts up ${two}`, mine ? `Do you back them?${g.failed ? " If this fails, shares drop $1." : ""}` : me && !me.out ? `You voted ${g.myVote ? "for" : "against"}. ${wait(g)}` : wait(g)) + (mine ? yesNo() : "");
     case "spill": {
       const t = nm(g, g.spill.target);
-      return head(`Should ${t} resign?`, mine ? `${nm(g, g.spill.by)} called the vote. More than half must agree.` : wait(g)) + (mine ? yesNo("Sack them", "Keep them") : "");
+      return head(`Should ${t} resign?`, mine ? `${nm(g, g.spill.by)} called the vote. More than half must agree. If ${t} is a can, sacking them passes a dodgy policy.` : wait(g)) + (mine ? yesNo("Sack them", "Keep them") : "");
     }
     case "reveal": {
       const r = g.reveal;
@@ -204,7 +204,7 @@ function stage(m, g) {
     }
     case "spend": {
       if (!mine) return head(`${chair} can spend`, "An audit, a press leak or a forced resignation.") + claims(g);
-      const c = g.canSpend, info = { audit: ["Audit, $1", "Tap someone to secretly check their books."], leak: ["Press leak, $1", "Tap a mover to show everyone what they were dealt."], spill: ["Force out, $2", "Tap someone. The board votes on whether they go."] };
+      const c = g.canSpend, info = { audit: ["Audit, $1", "Tap someone to secretly check their books."], leak: ["Press leak, $1", "Tap a mover to show everyone what they were dealt."], spill: ["Force out, $2", "Tap someone. The board votes on whether they go. Sack a can and a dodgy policy passes by itself."] };
       return head(`Spend some of the $${g.price}?`, ui.power ? info[ui.power][1] : "Or save it for a good policy.") + claims(g) +
         `<div class="row">${Object.keys(info).map((k) => `<button class="btn ${ui.power === k ? "go" : ""}" data-k="power-${k}" data-power="${k}" aria-pressed="${ui.power === k}" ${c[k].filter((i) => i !== g.me).length ? "" : "disabled"}>${info[k][0]}</button>`).join("")}</div>` +
         (ui.power ? `<button class="btn go" data-k="buy" ${ui.pick.length ? "" : "disabled"}>${ui.pick.length ? { audit: "Audit ", leak: "Leak on ", spill: "Call for the head of " }[ui.power] + nm(g, ui.pick[0]) : "Choose someone"}</button>` : "") + `<button class="btn" data-k="skip">Save the money</button>`;
@@ -248,6 +248,7 @@ function truth(g, h) {
   const n = h.options.filter((o) => good(o.card)).length, c = h.claims[h.chair];
   bits.push(h.binnedBoth ? `${nm(g, h.chair)} binned both.` : `${nm(g, h.chair)} passed ${w(h.passed)}. ${c && c !== "none" && c !== ["dd", "gd", "gg"][n] ? fib : ""}`);
   if (h.audit) { const a = h.audit; bits.push(`${nm(g, a.by)} audited ${nm(g, a.target)}. ${a.said !== "none" && a.said !== a.result ? fib : ""}`); }
+  if (h.backfire) bits.push(`The board sacked ${nm(g, h.backfire.target)}, who was a can, so a ${w(h.backfire.card)} policy passed by itself.`);
   return `<li><b>Meeting ${h.meeting}</b><br>${bits.join("<br>")}</li>`;
 }
 

@@ -1,7 +1,7 @@
 // Bot board members. A bot is handed view(g, seat), the same thing a person's phone gets, so it can't peek.
 // It weighs up every possible set of can'ts against what's been claimed, passed, leaked and audited.
 import { LINES } from "./words.js";
-import { MIN_TO_SPEND, WIN, LIMIT, blocked } from "./engine.js";
+import { MIN_TO_SPEND, X_AFTER, WIN, LIMIT, blocked } from "./engine.js";
 
 const combos = (list, k) => k === 0 ? [[]] : list.flatMap((x, i) => combos(list.slice(i + 1), k - 1).map((c) => [x, ...c]));
 const cache = {};
@@ -54,6 +54,7 @@ export function suspicion(v) {
   const w = G.map((g) => {
     let s = 0;
     for (const [i, r] of known) if (!(r === "can" ? !g.cant[i] : r === "heaps" ? g.heaps === i : g.cant[i] && g.heaps !== i)) return -1000;
+    if (v.cleared.includes(g.heaps)) s -= 3;       // had the chance to become X and didn't take it
     for (const { who, score } of meetings) s += score[(g.cant[who[0]] ? 1 : 0) + (g.cant[who[1]] ? 2 : 0) + (g.cant[who[2]] ? 4 : 0)];
     for (const { by, target: t, said, result } of audits) {
       const regular = g.cant[t] && g.heaps !== t;
@@ -87,19 +88,23 @@ export function decide(v, rnd = Math.random) {
   const pub = bad ? suspicion({ ...v, me: -1, seats: v.seats.map((s) => ({ ...s, role: s.out ? s.role : null })), history: v.history.map(({ myHand, mySent, myOptions, ...h }) => ({ ...h, audit: h.audit && { ...h.audit, result: undefined } })) }) : S;
   const mate = (i) => regular ? v.seats[i].role && v.seats[i].role !== "can" : S.cant[i] > 0.55;
   const last = v.good === WIN - 1, base = v.cants / v.n;
+  // Who takes the chair next, and could they become X from it?
+  let after = v.chair; do { after = (after + 1) % v.n; } while (v.seats[after].out);
+  const heir = regular ? v.seats[after].role === "heaps" : role === "heaps" ? after === me : S.heaps[after] > 0.8 / v.n;
+  const xSoon = heir && v.bad >= X_AFTER - 1;
 
   // cans: good unless it sinks the company (sometimes they lose their nerve early); steer clear of "too big to fail"
   const canPick = (cards) => {
     const g = cards.filter(good), d = cards.filter((c) => !good(c));
     const cheap = g.length && best(g, (c) => c.d), left = cheap && v.price + cheap.d;
     if (cheap && (last || left > 1 || (left === 1 && (!d.length || rnd() > 0.15)))) return cheap;
-    if (d.length) { const ok = d.filter((c) => v.price + c.d < v.line); return best(ok.length ? ok : d, (c) => (v.price <= 2 ? c.d : -c.d)); }
+    if (d.length) { const ok = xSoon ? d.filter((c) => v.price + c.d < v.line) : d; return best(ok.length ? ok : d, (c) => (v.price <= 2 ? c.d : -c.d)); }
     return cheap;
   };
   const cantPick = (cards, chair) => {
     const g = cards.filter(good), d = cards.filter((c) => !good(c)), dear = g.length && best(g, (c) => -c.d);
     if (dear && !last && v.price + dear.d <= 0 && (chair || rnd() < 0.5)) return dear;
-    const nerve = last || v.bad === LIMIT - 1 ? 0.97 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
+    const nerve = last || xSoon || v.bad === LIMIT - 1 ? 0.97 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
     if (d.length && (!g.length || rnd() < nerve)) return best(d, (c) => c.d);
     return dear;
   };
@@ -142,18 +147,21 @@ export function decide(v, rnd = Math.random) {
       return { do: "claim", claim: v.before <= 3 && rnd() < 0.6 ? "gd-d" : "dd-d" };
     }
     case "spend": {
-      const can = v.canSpend, near = v.price >= v.line - 1;
+      const can = v.canSpend, near = xSoon && v.bad >= X_AFTER && v.price >= v.line - (bad ? 1 : 0);
       if (v.price < MIN_TO_SPEND) return { do: "skip" };
       if (bad) {
         if (near || rnd() < 0.5) return { do: "skip" };
+        // frame a can the board already half suspects
+        const mark = can.spill.filter((i) => !mate(i) && (regular || S.cant[i] < 0.4));
+        if (mark.length) { const t = best(mark, (i) => pub.cant[i] + fuzz(0.05)); if (pub.cant[t] > base + 0.12) return { do: "buy", power: "spill", target: t }; }
         const t = can.audit.filter((i) => !mate(i)); return { do: "buy", power: "audit", target: best(t.length ? t : can.audit, (i) => pub.cant[i] + fuzz(0.4)) };
       }
-      if (can.spill.length) { const t = best(can.spill, (i) => S.cant[i]); if (S.cant[t] > 0.75) return { do: "buy", power: "spill", target: t }; }
+      if (can.spill.length) { const t = best(can.spill, (i) => S.cant[i]); if (S.cant[t] > 0.8) return { do: "buy", power: "spill", target: t }; }
       const h = v.history[v.history.length - 1], shady = v.movers.filter((i) => i !== me && h.claims[i] && h.claims[i].endsWith("-d"));
       if (shady.length && (v.price > 3 || rnd() < 0.7)) return { do: "buy", power: "leak", target: best(shady, (i) => S.cant[i] + fuzz()) };
       const done = new Set(v.history.filter((x) => x.audit && x.audit.by === me).map((x) => x.audit.target)), left = can.audit.filter((i) => !done.has(i) && S.cant[i] > 0.05 && S.cant[i] < 0.97);
       if (left.length && (near || v.price > 3 || rnd() < 0.4)) return { do: "buy", power: "audit", target: best(left, (i) => S.cant[i] + fuzz()) };
-      if (near && v.price >= v.line && can.audit.length) return { do: "buy", power: "audit", target: can.audit[0] };
+      if (near && can.audit.length) return { do: "buy", power: "audit", target: can.audit[0] };
       return { do: "skip" };
     }
     case "announce": {
@@ -165,7 +173,7 @@ export function decide(v, rnd = Math.random) {
       const t = v.spill.target;
       if (t === me) return { do: "vote", yes: false };
       if (bad) return { do: "vote", yes: !mate(t) || pub.cant[t] > 0.93 };
-      return { do: "vote", yes: v.spill.by === me || S.cant[t] + fuzz(0.15) > 0.55 };
+      return { do: "vote", yes: v.spill.by === me || S.cant[t] + fuzz(0.15) > 0.6 };
     }
     case "agm": case "runoff": {
       const list = (v.phase === "agm" ? others : v.finalists).filter((i) => i !== me);

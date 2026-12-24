@@ -115,7 +115,7 @@ https://games.jdunne.au/api/crossword/scores?date=2026-12-08
 
 Each four-letter room is a `BoardRoom` Durable Object that holds the whole game. Phones are only ever sent what their own seat is allowed to know (`view()` in `src/dodgy/engine.js`), and bots decide from that same view. Bots cover for anyone who drops out for 25 seconds. Rooms delete themselves a day or two after everyone leaves.
 
-Add or change policies, table-talk lines, signs and headlines in `src/dodgy/words.js`. Starting share prices and costs are at the top of `engine.js`. Then run `node --test tests/dodgy.test.mjs`.
+Add or change policies, table-talk lines, signs and headlines in `src/dodgy/words.js`. Starting share prices, costs, the "too big to fail" prices (`X_LINE`, `X_AFTER`) and the mix of policies (`DECK`) are at the top of `engine.js`. Then run `node --test tests/dodgy.test.mjs`.
 
 ## Run locally
 
