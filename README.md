@@ -1,6 +1,6 @@
 # games.jdunne.au
 
-Home of SmukkeGammon (backgammon), Sudoku, Solitaire, the Daily Crossword and future games, served at games.jdunne.au.
+Home of SmukkeGammon (backgammon), Sudoku, Solitaire, Mahjong Solitaire, Word Groups, the Daily Crossword and future games, served at games.jdunne.au.
 
 Backgammon for two players on separate devices, with an optional bot opponent. Runs on Cloudflare: the page is served as static assets, and each game room is a Durable Object that stores the board and pushes every move to both players over a WebSocket.
 
@@ -12,11 +12,16 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/backgammon/index.html` — the backgammon game (games.jdunne.au/backgammon)
 - `public/sudoku/index.html` and `public/sudoku/engine.js` — Sudoku (games.jdunne.au/sudoku). Runs entirely in the browser; progress, settings and best times are kept on the device
 - `public/minesweeper/index.html` — Minesweeper (games.jdunne.au/minesweeper). Runs entirely in the browser; best times are kept on the device
+- `public/solitaire/index.html` — Klondike solitaire (games.jdunne.au/solitaire). Runs entirely in the browser; the game in progress, settings and stats are kept on the device. `?deal=N&draw=1|3` opens a numbered deal
+- `public/mahjong/index.html` — Mahjong Solitaire with 48- or 144-tile deals, hints and undo. The game in progress is saved on the device.
 - `public/crossword/index.html` — the Daily Crossword (games.jdunne.au/crossword). One 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time
 - `src/crossword.js` and `src/crossword-puzzles.js` — serves the day's puzzle (never a future one) and its scoreboard; the puzzle bank is built by `scripts/crossword/`
-- `public/solitaire/index.html` — Klondike solitaire (games.jdunne.au/solitaire). Runs entirely in the browser; the game in progress, settings and stats are kept on the device. `?deal=N&draw=1|3` opens a numbered deal
+- `public/heaps-dodgy-cant/` — Heaps Dodgy Can't (games.jdunne.au/heaps-dodgy-cant), a hidden-role boardroom game for 5 to 10 seats, filled by people and bots
+- `src/dodgy/` — its server side: `engine.js` (the rules), `bots.js`, `words.js` (policies, table talk, signs, headlines) and `room.js` (the `BoardRoom` Durable Object)
+- `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
+- `src/players.js` — players: names kept with a PIN, and moving scores to a player
 - `wrangler.toml` — Cloudflare settings
 
 ## Deploy
@@ -52,6 +57,28 @@ To play the computer, sit at one colour and tap **Invite bot as** the other.
 
 Put it in its own folder under `public/` (for example `public/chess/index.html`) and add a tile for it to `public/index.html`. Redeploy with `npm run deploy`.
 
+Every game uses the same sign-in. Add `<script src="/shared/player.js"></script>`, put `<span id="playerChip"></span>` in the header and call `JGPlayer.mount(document.getElementById("playerChip"))`. For scores, send `JGPlayer.id()` and `JGPlayer.name()` (call `await JGPlayer.ensure()` first to ask for a name), and on the server refuse a name kept with someone else's PIN with `nameTaken()` from `src/players.js`, answering 409. Add the new score table to `mergeScores()` in `src/players.js`, so scores follow a player who signs in on another device. Don't keep your own player id or name in localStorage.
+
+## Players
+
+One name and PIN for the whole site. A player is a random id kept in the browser (`jg.player` in localStorage) with a name. The round button at the top of each game opens a menu to change the name, keep it with a 4-digit PIN, or sign out on this device.
+
+- A name kept with a PIN belongs to that player (D1 table `players`). The same name and PIN on another device signs in as them, with their seats, scores and history. Five wrong PINs lock the name for 10 minutes.
+- Nobody else can use a kept name, in the sign-in box or on a scoreboard.
+- When someone signs in to a kept name, scores this device made under the same name (or no name) move to that player.
+- Before this, SmukkeGammon kept `bg-player`/`bg-name`/`bg-pinned`, and Sudoku, Minesweeper and Crossword kept `sudoku.player.v1`/`sudoku.name.v1`. `player.js` reads those once, and moves the other id's scores to the player it keeps (`POST /api/player/merge`, which never moves scores away from an id with a PIN). It still writes those keys, so a page not moved over yet sees the same player.
+
+```
+POST /api/player {name,pin,player,merge}   sign in, keep a name with a PIN, or move my PIN to a new name
+GET  /api/player/name?name=<n>&player=<id> {taken}
+POST /api/player/merge {from,to}
+GET  /api/player/<id>/games                a player's SmukkeGammon games
+```
+
+The Daily Crossword uses it too.
+
+Kris Kringle keeps its own PINs: each event's organiser lists the people, and each person's PIN only opens that event.
+
 ## Game history
 
 Finished games (with every roll and move) are saved per room. To see them:
@@ -76,13 +103,19 @@ https://games.jdunne.au/api/sudoku/scores?board=daily:2026-12-04
 ## Daily Crossword
 
 Puzzle No. 1 is 8 December 2026; each day after is the next puzzle from the bank in `src/crossword-puzzles.js`
-(30 puzzles, then it starts over). See `scripts/crossword/README.md` for how puzzles are made and added.
+(60 puzzles, up to 5 February 2027, then it starts over). See `scripts/crossword/README.md` for how puzzles are made and added.
 Finished solves without reveals go on that day's scoreboard (D1 table `crossword_scores`, created on first use).
 
 ```
 https://games.jdunne.au/api/crossword/puzzle?date=2026-12-08
 https://games.jdunne.au/api/crossword/scores?date=2026-12-08
 ```
+
+## Heaps Dodgy Can't
+
+Each four-letter room is a `BoardRoom` Durable Object that holds the whole game. Phones are only ever sent what their own seat is allowed to know (`view()` in `src/dodgy/engine.js`), and bots decide from that same view. Bots cover for anyone who drops out for 25 seconds. Rooms delete themselves a day or two after everyone leaves.
+
+Add or change policies, table-talk lines, signs and headlines in `src/dodgy/words.js`. Starting share prices and costs are at the top of `engine.js`. Then run `node --test tests/dodgy.test.mjs`.
 
 ## Run locally
 
@@ -106,3 +139,11 @@ Every push to `main` builds and deploys the site. For the deploy step, add two r
 - `CLOUDFLARE_API_TOKEN`: create one at **My Profile → API Tokens → Create Token**, using the **Edit Cloudflare Workers** template.
 
 Without the secrets the Action still builds everything and offers the finished site as a downloadable artifact named `site`.
+
+## Maintain Word Groups
+
+The whole game lives in `public/word-groups/`. It is static HTML, CSS, JavaScript and JSON. No model, scheduled service, database, or paid API runs it. Use an ordinary static web server to serve `public/` for local testing (for example `python3 -m http.server 8000 --directory public`, then open `http://localhost:8000/word-groups/`).
+
+To add a puzzle, append a new record to `public/word-groups/puzzles.json`, copying the structure of an existing record. Use a unique Melbourne calendar date (`YYYY-MM-DD`). Write four distinct category titles and exactly four unique words per category. Playtest the shuffled set, checking for a competing group of four that could also be right. Then run `node --test tests/word-groups.test.mjs` and commit the file with the approved additions. The existing Games deployment publishes it.
+
+A person or a local model can draft candidates. Only put puzzles you'd happily publish in this JSON; static files can be read before the date by anyone who inspects the source. Dates control what is shown in the game, not what someone can find in the files. To keep a weekday or week queued, add the approved records ahead of time. On a day without a queued puzzle, the latest available puzzle and archive stay playable. Don't revise an already released puzzle in place unless fixing an error; saves are tied to the date.

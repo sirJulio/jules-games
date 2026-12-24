@@ -2,20 +2,23 @@
 // /api/room/<code>/ws  → WebSocket into that room
 // /api/room/<code>/history → JSON list of finished games in that room
 // /api/room/<code>/state   → the current board, read-only (for checking a room from outside)
-// /api/player          → POST {name,pin,player}: claim a name with a 4-digit PIN, or get back the player id it belongs to
-// /api/player/<id>/games → JSON list of that player's finished games, across all rooms (newest first)
+// /api/player/...      → one name + PIN sign-in for every game (see src/players.js)
 // /api/kk/...           → Kris Kringle events (see src/kk.js)
 // /api/room/<code>/game/<id>.mat → one finished game's log in .mat format (GNU Backgammon / eXtreme Gammon)
 // /api/sudoku/...       → Sudoku scoreboards (see src/sudoku.js)
-// /api/crossword/...    → Daily crossword puzzles and scoreboard (see src/crossword.js)
 // /api/minesweeper/...  → Minesweeper scoreboards (see src/minesweeper.js)
+// /api/crossword/...    → Daily crossword puzzles and scoreboard (see src/crossword.js)
+// /api/dodgy/<code>/ws  → WebSocket into a Heaps Dodgy Can't boardroom (see src/dodgy/)
 
+import { playerRoute } from "./players.js";
 import { sudokuRoute } from "./sudoku.js";
-import { crosswordRoute } from "./crossword.js";
 import { minesweeperRoute } from "./minesweeper.js";
+import { crosswordRoute } from "./crossword.js";
 
 import { kkRoute, KKEvent } from "./kk.js";
 export { KKEvent };
+import { dodgyRoute, BoardRoom } from "./dodgy/room.js";
+export { BoardRoom };
 
 const CODE = /^[a-z0-9-]{3,40}$/;
 
@@ -29,81 +32,33 @@ export default {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch(req);
     }
-    const pg = url.pathname.match(/^\/api\/player\/([A-Za-z0-9]{2,64})\/games$/);
-    if (pg) {
-      const { results } = await env.DB.prepare("SELECT * FROM games WHERE white_id=?1 OR black_id=?1 ORDER BY finished DESC LIMIT 500").bind(pg[1]).all();
-      return Response.json(results, { headers: { "cache-control": "no-store" } });
+    if (url.pathname === "/api/player" || url.pathname.startsWith("/api/player/")) {
+      const r = await playerRoute(req, env, url);
+      if (r) return r;
     }
     if (url.pathname.startsWith("/api/kk/")) {
       const r = await kkRoute(req, env, url);
       if (r) return r;
     }
-    if (url.pathname === "/api/player" && req.method === "POST") {
-      return claim(req, env.DB);
-    }
     if (url.pathname.startsWith("/api/sudoku/")) {
       const r = await sudokuRoute(req, env, url);
-      if (r) return r;
-    }
-    if (url.pathname.startsWith("/api/crossword/")) {
-      const r = await crosswordRoute(req, env, url);
       if (r) return r;
     }
     if (url.pathname.startsWith("/api/minesweeper/")) {
       const r = await minesweeperRoute(req, env, url);
       if (r) return r;
     }
+    if (url.pathname.startsWith("/api/crossword/")) {
+      const r = await crosswordRoute(req, env, url);
+      if (r) return r;
+    }
+    if (url.pathname.startsWith("/api/dodgy/")) {
+      const r = await dodgyRoute(req, env, url);
+      if (r) return r;
+    }
     return env.ASSETS.fetch(req);
   },
 };
-
-// Name + 4-digit PIN, kept in the D1 database (table "players"). The first person to save a name with a PIN
-// owns it; anyone who later gives the same name and PIN gets that player's id back, so seats, scores and
-// history follow them to any device and room. 5 wrong PINs lock the name for 10 minutes.
-async function claim(req, db) {
-  let b;
-  try { b = await req.json(); } catch { return new Response("Bad request", { status: 400 }); }
-  const name = typeof b.name === "string" ? b.name.trim().replace(/\s+/g, " ").slice(0, 20) : "";
-  const pin = String(b.pin || "");
-  const player = typeof b.player === "string" ? b.player.slice(0, 64) : "";
-  if (!name || !/^\d{4}$/.test(pin) || !player) return Response.json({ error: "bad" }, { status: 400 });
-  const key = name.toLowerCase(), now = Date.now();
-  const hash = async (salt) => {
-    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pin));
-    return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  };
-  // check a PIN against a stored player, counting wrong tries (5 wrong: locked 10 minutes)
-  const check = async (a) => {
-    if (a.lock_until > now) return Response.json({ error: "locked", wait: Math.ceil((a.lock_until - now) / 60000) }, { status: 429 });
-    if ((await hash(a.salt)) !== a.pin_hash) {
-      await db.prepare("UPDATE players SET fails=CASE WHEN fails+1>=5 THEN 0 ELSE fails+1 END, lock_until=CASE WHEN fails+1>=5 THEN ? ELSE lock_until END WHERE player_id=?")
-        .bind(now + 10 * 60000, a.player_id).run();
-      return Response.json({ error: "wrong" }, { status: 403 });
-    }
-    return null;
-  };
-  // 1. the name belongs to someone: the right PIN signs this device in as them
-  const owner = await db.prepare("SELECT * FROM players WHERE name_key=?").bind(key).first();
-  if (owner) {
-    const bad = await check(owner); if (bad) return bad;
-    await db.prepare("UPDATE players SET fails=0, last_login=? WHERE player_id=?").bind(now, owner.player_id).run();
-    return Response.json({ player: owner.player_id, name: owner.name, created: false });
-  }
-  // 2. this player already has a name and the name is free: their PIN renames them (same id, same PIN)
-  const self = await db.prepare("SELECT * FROM players WHERE player_id=?").bind(player).first();
-  if (self) {
-    const bad = await check(self); if (bad) return bad;
-    const up = await db.prepare("UPDATE OR IGNORE players SET name_key=?, name=?, fails=0, last_login=? WHERE player_id=?").bind(key, name, now, player).run();
-    if (!up.meta.changes) return Response.json({ error: "busy" }, { status: 409 });
-    return Response.json({ player, name, created: false, renamed: true });
-  }
-  // 3. a new player with a new name
-  const salt = crypto.randomUUID();
-  const ins = await db.prepare("INSERT OR IGNORE INTO players (player_id,name_key,name,salt,pin_hash,created_at,last_login) VALUES (?,?,?,?,?,?,?)")
-    .bind(player, key, name, salt, await hash(salt), now, now).run();
-  if (!ins.meta.changes) return Response.json({ error: "busy" }, { status: 409 });
-  return Response.json({ player, name, created: true });
-}
 
 export class GameRoom {
   constructor(ctx, env) {

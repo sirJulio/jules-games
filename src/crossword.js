@@ -1,10 +1,12 @@
+import { nameTaken } from "./players.js";
 // Daily crossword: one 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time.
 // Puzzles come from the bank in src/crossword-puzzles.js; the Worker only serves today's and earlier ones,
 // so nobody can peek ahead. Scores live in D1 (binding DB), table "crossword_scores", created on first use.
 // GET  /api/crossword/puzzle[?date=YYYY-MM-DD]   → that day's puzzle (default today)
 // GET  /api/crossword/scores?date=YYYY-MM-DD[&player=<id>] → top 20 for that day, quickest first
 // POST /api/crossword/score {player,name,date,secs,checks}  → first finish of the day counts
-// No accounts: a player is a random id kept in their browser (shared with Sudoku), with a name they choose.
+// Players sign in once for every game (src/players.js, public/shared/player.js): an id kept in the browser and a name,
+// optionally kept with a PIN. A name kept with someone else's PIN is refused.
 
 import { PUZZLES } from "./crossword-puzzles.js";
 
@@ -99,6 +101,7 @@ async function submit(db, req, today) {
   const secs = Number.isInteger(b.secs) && b.secs >= 15 && b.secs <= 7 * 86400 ? b.secs : -1;
   const checks = Number.isInteger(b.checks) && b.checks >= 0 && b.checks <= 999 ? b.checks : -1;
   if (!player || !name || !date || secs < 0 || checks < 0) return json({ error: "bad score" }, 400);
+  if (await nameTaken(db, name, player)) return json({ error: "name taken" }, 409);
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO crossword_scores (date, player, name, secs, checks, at) VALUES (?,?,?,?,?,?)").bind(date, player, name, secs, checks, Date.now()),
     db.prepare("UPDATE crossword_scores SET name = ? WHERE player = ?").bind(name, player),

@@ -1,0 +1,289 @@
+[
+  {
+    "date": "2026-12-14",
+    "groups": [
+      {
+        "title": "Laundry you might hang outside",
+        "words": [
+          "JEANS",
+          "SHEET",
+          "SOCK",
+          "TOWEL"
+        ]
+      },
+      {
+        "title": "A sudden burst of light",
+        "words": [
+          "FLASH",
+          "FLARE",
+          "GLINT",
+          "SPARK"
+        ]
+      },
+      {
+        "title": "Ways to cut food",
+        "words": [
+          "CHOP",
+          "DICE",
+          "MINCE",
+          "SLICE"
+        ]
+      },
+      {
+        "title": "___ BOARD",
+        "words": [
+          "CHALK",
+          "CHEESE",
+          "DASH",
+          "SKATE"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "groups": [
+      {
+        "title": "Parts of a bicycle",
+        "words": [
+          "CHAIN",
+          "PEDAL",
+          "SADDLE",
+          "SPOKE"
+        ]
+      },
+      {
+        "title": "Collect bit by bit",
+        "words": [
+          "AMASS",
+          "GATHER",
+          "HOARD",
+          "STOCKPILE"
+        ]
+      },
+      {
+        "title": "Things a typeface might be",
+        "words": [
+          "BOLD",
+          "CONDENSED",
+          "ITALIC",
+          "ROUNDED"
+        ]
+      },
+      {
+        "title": "___ HOUSE",
+        "words": [
+          "GREEN",
+          "LIGHT",
+          "OPERA",
+          "TREE"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "groups": [
+      {
+        "title": "Sounds a door might make",
+        "words": [
+          "BANG",
+          "CREAK",
+          "RATTLE",
+          "SQUEAK"
+        ]
+      },
+      {
+        "title": "On a map",
+        "words": [
+          "BORDER",
+          "COMPASS",
+          "LEGEND",
+          "SCALE"
+        ]
+      },
+      {
+        "title": "Baseball pitch types",
+        "words": [
+          "CHANGEUP",
+          "CURVEBALL",
+          "FASTBALL",
+          "SLIDER"
+        ]
+      },
+      {
+        "title": "___ FISH",
+        "words": [
+          "CLOWN",
+          "GOLD",
+          "STAR",
+          "SWORD"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "groups": [
+      {
+        "title": "Things to put on toast",
+        "words": [
+          "HONEY",
+          "JAM",
+          "MARMALADE",
+          "TAHINI"
+        ]
+      },
+      {
+        "title": "Stages of a butterfly’s life",
+        "words": [
+          "CATERPILLAR",
+          "CHRYSALIS",
+          "EGG",
+          "ADULT"
+        ]
+      },
+      {
+        "title": "Tools for smoothing a surface",
+        "words": [
+          "BUFFER",
+          "FILE",
+          "PLANER",
+          "SANDER"
+        ]
+      },
+      {
+        "title": "___ MATE",
+        "words": [
+          "CHECK",
+          "CLASS",
+          "FLAT",
+          "SOUL"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "groups": [
+      {
+        "title": "Cloud genera",
+        "words": [
+          "CIRRUS",
+          "CUMULUS",
+          "STRATUS",
+          "NIMBOSTRATUS"
+        ]
+      },
+      {
+        "title": "With great speed",
+        "words": [
+          "BRISKLY",
+          "FAST",
+          "QUICKLY",
+          "SWIFTLY"
+        ]
+      },
+      {
+        "title": "Patterns on fabric",
+        "words": [
+          "CHECKS",
+          "DOTS",
+          "PLAID",
+          "STRIPES"
+        ]
+      },
+      {
+        "title": "___ BALL",
+        "words": [
+          "BASE",
+          "DISCO",
+          "MEAT",
+          "SNOW"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "groups": [
+      {
+        "title": "Used to tell the time",
+        "words": [
+          "CLOCK",
+          "HOURGLASS",
+          "SUNDIAL",
+          "WATCH"
+        ]
+      },
+      {
+        "title": "Things you might skip",
+        "words": [
+          "BREAKFAST",
+          "CLASS",
+          "QUEUE",
+          "TURN"
+        ]
+      },
+      {
+        "title": "Words for a small amount",
+        "words": [
+          "DAB",
+          "DASH",
+          "DROP",
+          "PINCH"
+        ]
+      },
+      {
+        "title": "___ ROOM",
+        "words": [
+          "BATH",
+          "BOARD",
+          "GREEN",
+          "STOCK"
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "groups": [
+      {
+        "title": "Things with handles",
+        "words": [
+          "DOOR",
+          "KETTLE",
+          "MUG",
+          "SUITCASE"
+        ]
+      },
+      {
+        "title": "Geometric measurements",
+        "words": [
+          "AREA",
+          "LENGTH",
+          "PERIMETER",
+          "VOLUME"
+        ]
+      },
+      {
+        "title": "Punctuation marks",
+        "words": [
+          "COLON",
+          "COMMA",
+          "DASH",
+          "PERIOD"
+        ]
+      },
+      {
+        "title": "___ WORK",
+        "words": [
+          "CLOCK",
+          "FRAME",
+          "NET",
+          "PATCH"
+        ]
+      }
+    ]
+  }
+]

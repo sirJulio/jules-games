@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en-AU" class="jd-s-game"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mahjong Solitaire · jdunne.au</title>
+<meta name="description" content="A solo Mahjong tile-matching game, with a quick board, a classic stack, hints and undo.">
+<link rel="icon" href="/icons/mahjong.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--felt:#143e34;--bg:#102c27;--paper:#fffae8;--soft:#c5d9cc;--gold:#ffd47d}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at top,#245643,var(--bg) 66%);color:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main{width:min(100% - 24px,760px);margin:auto;padding:20px 0 32px}a{color:var(--soft);text-underline-offset:4px}header{margin:14px 0 15px}.over{color:var(--gold);font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin:0}
+h1{font:normal clamp(2.2rem,7vw,3.8rem)/1.05 Georgia,serif;margin:4px 0 6px}.intro{margin:0;color:var(--soft);max-width:56ch}
+.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0}button,select{font:inherit;cursor:pointer;touch-action:manipulation}.toolbar button,.toolbar select{min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid #739789;background:#244d40;color:var(--paper)}
+.toolbar [hidden]{display:none}.toolbar .primary{background:var(--gold);color:#25382b;border-color:var(--gold);font-weight:700}.toolbar button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.table{background:#173d32;border:1px solid #577b6b;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px #071b1390}.stats{display:flex;justify-content:space-between;gap:6px;padding:9px 12px;color:var(--soft);font-size:.85rem;border-bottom:1px solid #577b6b}
+.mat{padding:10px;background:radial-gradient(ellipse at center,#376756,#204739);display:grid;place-items:center}.board{width:100%;position:relative;container-type:inline-size;isolation:isolate}
+.tile{position:absolute;display:grid;place-content:center;justify-items:center;padding:0;background:#fff9e8;border:1px solid #a39263;border-radius:clamp(3px,1cqw,7px);box-shadow:1px 2px #9a895b,2px 3px #655538;color:#173f70;line-height:.98;user-select:none;-webkit-tap-highlight-color:transparent}
+.tile.blocked{background:#d8d5b5;filter:brightness(.79);cursor:default}.tile.green{color:#246440}.tile.red{color:#a12e32}.tile b{font-size:var(--mark);font-family:Georgia,serif}.tile small{font-size:var(--rank);font-weight:750;margin-top:2px}.tile.selected{background:#ffdf89;outline:2px solid #ffe4a1;outline-offset:-2px}.tile.hint{outline:2px solid #0b5a4b;outline-offset:-2px;background:#baf6d6}.tile:focus-visible{z-index:5;outline:2px solid #123c80;outline-offset:-2px}
+.status{padding:10px 12px;min-height:3em;margin:0;border-top:1px solid #577b6b;color:var(--paper);font-size:.91rem}details{margin-top:14px;color:var(--soft)}summary{cursor:pointer;min-height:32px}details p{margin:0 0 6px}
+@media(max-width:440px){.mat{padding:6px}.toolbar button,.toolbar select{padding-inline:9px}.board.classic small{margin-top:0}}
+.navrow{display:flex;justify-content:space-between;align-items:center;gap:12px}.navrow .jgp-chip{width:32px;height:32px}
+:root{--jgp-bg:#183d33;--jgp-fg:var(--paper);--jgp-muted:var(--soft);--jgp-line:#577b6b;--jgp-accent:var(--gold);--jgp-on:#1b1b1b;--jgp-field:var(--bg)}
+</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
+<script src="/shared/player.js"></script></head><body><main>
+<div class="navrow"><nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <span aria-current="page">Mahjong</span></nav><span id="playerChip"></span></div>
+<header><p class="over">Solo tile matching</p><h1>Mahjong Solitaire</h1>
+<p class="intro">Clear the stack in pairs. A tile is free when nothing is on top and at least one side is open.</p></header>
+<div class="toolbar" aria-label="Game controls">
+<select id="mode" aria-label="Board size"><option value="quick">Quick · 48 tiles</option><option value="classic">Classic · 144 tiles</option></select>
+<button type="button" class="primary" id="new">New deal</button>
+<button type="button" id="hint">Hint</button>
+<button type="button" id="undo">Undo</button>
+<button type="button" class="primary" id="finish" hidden>Auto-finish</button>
+</div>
+<section class="table" aria-label="Mahjong game">
+<div class="stats"><span id="count"></span><span id="available"></span></div>
+<div class="mat"><div class="board" id="board" role="group" aria-label="Mahjong tiles"></div></div>
+<p class="status" id="status" role="status"></p>
+</section>
+<details><summary>How to play</summary><p>Tap two matching free tiles to remove them. The darker tiles are blocked. Winds and dragons match their own kind. Any two flowers match, and any two seasons match.</p><p>Every deal starts with a solution, but some moves leave you stuck. Use Undo to try another path or Hint to see an available pair. When 12 or fewer tiles remain and the board can still be cleared, Auto-finish appears. You can keep playing instead. Your game saves on this device.</p></details>
+</main><script>JGPlayer.mount(document.getElementById("playerChip"))</script><script>const layouts={
+  classic:{cols:12,rows:8,layers:[[0,0,12,8],[3,1,6,6],[4,3,4,2],[5,3,2,2]]},
+  quick:{cols:6,rows:6,layers:[[0,0,6,6],[1,2,4,2],[2,2,2,2]]}
+};
+const faces=[
+  ...['Dots','Bamboo','Characters'].flatMap((s,g)=>Array.from({length:9},(_,i)=>({key:g+':'+i,label:(i+1)+' '+s,mark:['●','Ⅱ','萬'][g],rank:i+1,colour:['blue','green','red'][g]}))),
+  ...[['E','East wind','blue'],['S','South wind','blue'],['W','West wind','blue'],['N','North wind','blue'],['中','Red dragon','red'],['發','Green dragon','green'],['□','White dragon','blue']].map(([mark,label,colour],i)=>({key:'honour:'+i,mark,label,colour,rank:label.endsWith('dragon')?label[0]+'D':'W'})),
+  ...[['梅','Plum'],['蘭','Orchid'],['菊','Chrysanthemum'],['竹','Bamboo flower']].map(([mark,label],i)=>({key:'flower',mark,label:label+' (flower)',colour:'red',rank:'F'+(i+1)})),
+  ...[['春','Spring'],['夏','Summer'],['秋','Autumn'],['冬','Winter']].map(([mark,label],i)=>({key:'season',mark,label:label+' (season)',colour:'green',rank:'S'+(i+1)}))
+];
+const mix=(list,random=Math.random)=>{
+  const out=list.slice();
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+  return out;
+};
+function positions(mode){
+  const all=[];
+  layouts[mode].layers.forEach(([left,top,w,h],z)=>{
+    for(let y=top;y<top+h;y++)for(let x=left;x<left+w;x++)all.push({x,y,z,id:all.length});
+  });
+  return all;
+}
+const coord=(x,y,z)=>x+','+y+','+z;
+function openTiles(tiles){
+  const coords=new Set(tiles.map(t=>coord(t.x,t.y,t.z)));
+  return tiles.filter(t=>{
+    for(let z=t.z+1;z<4;z++)if(coords.has(coord(t.x,t.y,z)))return false;
+    return !coords.has(coord(t.x-1,t.y,t.z)) || !coords.has(coord(t.x+1,t.y,t.z));
+  });
+}
+function deal(mode,random=Math.random){
+  const spots=positions(mode);
+  const pairs=mode==='classic'?
+    [...Array.from({length:34},(_,i)=>[[i,i],[i,i]]).flat(),[34,35],[36,37],[38,39],[40,41]]:
+    mix(Array.from({length:34},(_,i)=>i),random).slice(0,spots.length/2).map(i=>[i,i]);
+  let remaining=spots.slice();
+  const ids=Array(spots.length), solution=[];
+  for(const p of mix(pairs,random)){
+    const top=remaining.at(-1).z;
+    // Both tiles must already be free before either one is removed.
+    const [a,b]=mix(openTiles(remaining).filter(t=>t.z===top),random);
+    ids[a.id]=p[0];ids[b.id]=p[1];solution.push([a.id,b.id]);
+    remaining=remaining.filter(t=>t!==a&&t!==b);
+  }
+  return {ids,solution};
+}
+function matches(free){
+  const found=[], byFace=new Map();
+  for(const t of free){
+    const key=faces[t.face].key;
+    if(!byFace.has(key))byFace.set(key,[]);
+    for(const other of byFace.get(key))found.push([other,t.id]);
+    byFace.get(key).push(t.id);
+  }
+  return found;
+}
+
+// Search only the small endgame. Memoise positions proved to be dead ends.
+const finishLimit=12;
+function finishPath(tiles){
+  if(!tiles.length||tiles.length>finishLimit)return null;
+  const dead=new Set();
+  function solve(remaining){
+    if(!remaining.length)return [];
+    const state=remaining.map(t=>t.id).join(',');
+    if(dead.has(state))return null;
+    for(const pair of matches(openTiles(remaining))){
+      const rest=solve(remaining.filter(t=>!pair.includes(t.id)));
+      if(rest)return [pair,...rest];
+    }
+    dead.add(state);
+    return null;
+  }
+  return solve(tiles);
+}
+const byId=id=>document.getElementById(id);
+const board=byId('board'), size=byId('mode'), key='jdunne.mahjong.v1';
+let game,picked=null,highlighted=[],finishing=false;
+function left(g=game){
+  const gone=new Set(g.history.flat());
+  return positions(g.mode).filter(t=>!gone.has(t.id)).map(t=>({...t,face:g.ids[t.id]}));
+}
+function restore(){
+  try{
+    const g=JSON.parse(localStorage.getItem(key));
+    if(!g || !Object.hasOwn(layouts,g.mode) || !Array.isArray(g.ids) || !Array.isArray(g.history))return;
+    if(g.ids.length!==positions(g.mode).length || !g.ids.every(i=>Number.isInteger(i)&&faces[i]))return;
+    const checked={...g,history:[]};
+    for(const pair of g.history){
+      if(!Array.isArray(pair)||pair.length!==2||!matches(openTiles(left(checked))).some(p=>p.includes(pair[0])&&p.includes(pair[1])&&pair[0]!==pair[1]))return;
+      checked.history.push(pair);
+    }
+    return checked;
+  }catch{}
+}
+function save(){try{localStorage.setItem(key,JSON.stringify(game))}catch{}}
+function start(mode){
+  game={mode,ids:deal(mode).ids,history:[]};picked=null;highlighted=[];save();draw('Match two free tiles to begin.');
+}
+function draw(message,focus){
+  const {cols,rows}=layouts[game.mode];
+  const tiles=left(), free=openTiles(tiles), freeIds=new Set(free.map(t=>t.id)), pairs=matches(free);
+  const finish=byId('finish');
+  finish.hidden=!finishing&&!finishPath(tiles);
+  finish.disabled=finishing;
+  size.disabled=finishing;
+  byId('new').disabled=finishing;
+  size.value=game.mode;
+  board.className='board '+game.mode;
+  const w=cols+.66,h=rows+.6;
+  board.style.aspectRatio=w+'/'+(h*1.12);
+  board.style.setProperty('--mark',(70/w)+'cqw');
+  board.style.setProperty('--rank',(37/w)+'cqw');
+  board.replaceChildren();
+  for(const t of tiles){
+    const face=faces[t.face], b=document.createElement('button'), symbol=document.createElement('b'), rank=document.createElement('small');
+    b.type='button';b.id='tile-'+t.id;
+    b.className='tile '+face.colour+(freeIds.has(t.id)?'':' blocked')+(picked===t.id?' selected':'')+(highlighted.includes(t.id)?' hint':'');
+    b.disabled=finishing||!freeIds.has(t.id);
+    b.setAttribute('aria-label',face.label+(!freeIds.has(t.id)?' (blocked)':''));
+    b.setAttribute('aria-pressed',String(picked===t.id));
+    b.style.left=((.16+t.x+.13*t.z)/w*100)+'%';
+    b.style.top=((.42+t.y-.10*t.z)/h*100)+'%';
+    b.style.width=(.96/w*100)+'%';
+    b.style.height=(.94/h*100)+'%';
+    b.style.zIndex=String(t.z);
+    symbol.textContent=face.mark;rank.textContent=face.rank;
+    symbol.setAttribute('aria-hidden','true');rank.setAttribute('aria-hidden','true');
+    b.append(symbol,rank);
+    b.addEventListener('click',()=>choose(t.id));
+    board.append(b);
+  }
+  byId('count').textContent=tiles.length+' tiles left';
+  byId('available').textContent=pairs.length+' available '+(pairs.length===1?'pair':'pairs');
+  byId('undo').disabled=finishing||game.history.length===0;
+  byId('hint').disabled=finishing||!pairs.length;
+  byId('status').textContent=!tiles.length?'Board cleared. Nicely played!':!pairs.length?'No pairs left. Undo a move to try another path.':message||'Pick a free tile.';
+  if(focus!=null){
+    const next=free.find(t=>t.id===focus)||free.find(t=>t.id>focus)||free[0];
+    (next?byId('tile-'+next.id):byId('new')).focus({preventScroll:true});
+  }
+}
+function choose(id){
+  if(finishing)return;
+  const free=openTiles(left()), t=free.find(t=>t.id===id);
+  if(!t)return;
+  highlighted=[];
+  if(picked===id){picked=null;draw('Selection cleared.',id);return}
+  const first=free.find(t=>t.id===picked);
+  if(first&&faces[first.face].key===faces[t.face].key){
+    game.history.push([picked,id]);picked=null;save();draw('Pair cleared.',id);return;
+  }
+  picked=id;
+  draw(first?'Not a match. '+faces[t.face].label+' selected.':faces[t.face].label+' selected.',id);
+}
+function change(mode){
+  if(finishing)return;
+  if(game.history.length&&left().length&&!confirm('Start a new deal? This replaces the current board.')){
+    size.value=game.mode;return;
+  }
+  start(mode);
+}
+byId('new').addEventListener('click',()=>change(size.value));
+size.addEventListener('change',()=>change(size.value));
+byId('hint').addEventListener('click',()=>{
+  const pairs=matches(openTiles(left()));
+  if(!pairs.length)return;
+  const pair=pairs.find(p=>p.includes(picked))||pairs[0];
+  if(!pair.includes(picked))picked=null;
+  highlighted=pair;
+  draw('The two highlighted tiles are a match.');
+});
+byId('undo').addEventListener('click',()=>{
+  if(finishing||!game.history.length)return;
+  game.history.pop();picked=null;highlighted=[];save();draw('Last pair restored.');
+});
+byId('finish').addEventListener('click',async()=>{
+  if(finishing)return;
+  const path=finishPath(left());
+  if(!path)return;
+  finishing=true;
+  picked=null;
+  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const pair of path){
+    if(animate){
+      highlighted=pair;
+      draw('Auto-finishing…');
+      await new Promise(resolve=>setTimeout(resolve,160));
+    }
+    game.history.push(pair);
+    save();
+  }
+  finishing=false;
+  highlighted=[];
+  draw();
+  byId('status').textContent='Board cleared with Auto-finish. You can undo the last pair.';
+  byId('undo').focus({preventScroll:true});
+});
+game=restore();
+if(game)draw('Game restored.');else start(matchMedia('(max-width: 550px)').matches?'quick':'classic');
+</script></body></html>

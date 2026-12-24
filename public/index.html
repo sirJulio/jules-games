@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" class="jd-bridged jd-s-games">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -44,12 +44,16 @@ a.tile:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tile.soon .art{background:transparent;display:grid;place-items:center;min-height:120px;color:var(--muted);font-family:var(--display);font-size:1.1rem}
 footer{color:var(--muted);font-size:.85rem}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
+/* Shared jdunne.au breadcrumb bar (same on every jdunne.au site). Here it sits inside the page column. */
+.jd-crumbs{position:relative;z-index:20;margin:0;border-bottom:1px solid var(--jd-line,rgba(127,127,127,.35));background:var(--jd-ground,transparent);color:var(--jd-ink,inherit);font:500 15px/1.4 var(--jd-font,inherit);letter-spacing:0;text-transform:none}.jd-crumbs .jd-wrap{box-sizing:border-box;max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;padding:12px max(24px,env(safe-area-inset-left))}.jd-crumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 6px}.jd-crumbs li{margin:0;padding:0}.jd-crumbs li+li::before{content:"\203A";margin-right:6px;opacity:.6}.jd-crumbs a{color:inherit;text-decoration:none}.jd-crumbs a:hover,.jd-crumbs a:focus-visible{text-decoration:underline}.jd-crumbs [aria-current=page]{opacity:.72}.jd-crumbs .jd-private-link{color:var(--jd-ochre,inherit)}
+.wrap > .jd-crumbs{margin:-8px 0 0}.wrap > .jd-crumbs .jd-wrap{padding:0 0 10px;max-width:none}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
 </head>
 <body>
 <div class="wrap">
+  <nav class="jd-crumbs" aria-label="Breadcrumb"><div class="jd-wrap"><ol><li><a href="https://jdunne.au/">jdunne.au</a></li><li><span aria-current="page">Games</span></li></ol><a class="jd-private-link" href="https://resources.jdunne.au/">Private sites</a></div></nav>
   <header>
-    <a class="home" href="https://jdunne.au">← jdunne.au</a>
     <h1>Games</h1>
     <p class="lede">Games to play with friends, right in the browser. Share a link and you're at the same table, on any phone, tablet or computer. No app, no account.</p>
   </header>
@@ -180,6 +184,107 @@ footer{color:var(--muted);font-size:.85rem}
       </div>
     </a>
 
+    <a class="tile" href="/solitaire/">
+      <div class="art" aria-hidden="true" style="background:#1f4635">
+        <svg viewBox="0 0 240 120">
+          <rect x="0" y="0" width="240" height="120" rx="4" fill="#2b5a46"/>
+          <defs>
+            <path id="lh" d="M50 92C22 70 5 52 5 31 5 16 16 6 29 6c10 0 17 6 21 14 4-8 11-14 21-14 13 0 24 10 24 25 0 21-17 39-45 61z"/>
+            <path id="ls" d="M50 4C38 22 8 38 8 60c0 14 11 24 24 24 7 0 13-3 16-8-1 9-5 15-12 20h28c-7-5-11-11-12-20 3 5 9 8 16 8 13 0 24-10 24-24C92 38 62 22 50 4z"/>
+          </defs>
+          <g transform="translate(36 22) rotate(-14)"><rect width="52" height="74" rx="5" fill="#8a2e2a" stroke="#fbf6ea" stroke-width="3"/><circle cx="26" cy="37" r="8" fill="#b5473f"/></g>
+          <g transform="translate(92 14)"><rect width="56" height="80" rx="5" fill="#fffdf7" stroke="#cfc8b8"/>
+            <text x="6" y="17" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#c0392b">A</text>
+            <use href="#lh" transform="translate(14 28) scale(.28)" fill="#c0392b"/></g>
+          <g transform="translate(152 26) rotate(12)"><rect width="56" height="80" rx="5" fill="#fffdf7" stroke="#cfc8b8"/>
+            <text x="6" y="17" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#1d2420">K</text>
+            <rect x="12" y="24" width="32" height="44" rx="3" fill="none" stroke="#1d2420" stroke-width="1.5"/>
+            <text x="28" y="50" font-family="Georgia,serif" font-size="18" font-weight="700" text-anchor="middle" fill="#1d2420">K</text>
+            <use href="#ls" transform="translate(22 53) scale(.12)" fill="#1d2420"/></g>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Solitaire</h2>
+        <p>Classic Klondike patience. Build each suit from ace to king. Drag or tap to move, with unlimited undo.</p>
+        <div class="tags"><span class="tag">1 player</span><span class="tag">Draw 1 or 3</span><span class="tag">Hints</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="/mahjong/">
+      <div class="art" aria-hidden="true" style="background:#194737">
+        <svg viewBox="0 0 240 120">
+          <rect width="240" height="120" rx="4" fill="#2f5d4a"/>
+          <g fill="#fff9e8" stroke="#b4a273" stroke-width="3">
+            <rect x="52" y="29" width="48" height="69" rx="7" transform="rotate(-14 76 63)"/>
+            <rect x="142" y="29" width="48" height="69" rx="7" transform="rotate(14 166 63)"/>
+            <rect x="96" y="18" width="48" height="73" rx="7"/>
+          </g>
+          <g fill="#234e73"><circle cx="71" cy="49" r="5"/><circle cx="83" cy="75" r="5"/><circle cx="160" cy="74" r="5"/><circle cx="173" cy="48" r="5"/></g>
+          <path d="M107 42h26v19h-26zM120 33v38" fill="none" stroke="#a12e32" stroke-width="4" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Mahjong Solitaire</h2>
+        <p>Clear a stack of tiles by matching free pairs. Try a quick board or the full 144-tile stack.</p>
+        <div class="tags"><span class="tag">1 player</span><span class="tag">2 board sizes</span><span class="tag">Hints</span></div>
+      </div>
+    </a>
+
+
+    <a class="tile" href="/word-groups/">
+      <div class="art" aria-hidden="true" style="background:#263b31">
+        <svg viewBox="0 0 240 120" role="presentation">
+          <rect width="240" height="120" rx="4" fill="#263b31"/>
+          <g fill="#f0cd87"><rect x="48" y="23" width="32" height="32" rx="6"/><rect x="86" y="23" width="32" height="32" rx="6"/></g>
+          <g fill="#c5dbaf"><rect x="124" y="23" width="32" height="32" rx="6"/><rect x="162" y="23" width="32" height="32" rx="6"/></g>
+          <g fill="#b9d6e6"><rect x="48" y="62" width="32" height="32" rx="6"/><rect x="86" y="62" width="32" height="32" rx="6"/></g>
+          <g fill="#dcc9e6"><rect x="124" y="62" width="32" height="32" rx="6"/><rect x="162" y="62" width="32" height="32" rx="6"/></g>
+          <path d="M57 39h14m24 0h14m24 0h14m24 0h14M57 78h14m24 0h14m24 0h14m24 0h14" stroke="#375047" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Word Groups</h2>
+        <p>Find four hidden groups among 16 words. Try the daily puzzle or pick one from the archive.</p>
+        <div class="tags"><span class="tag">1 player</span><span class="tag">Daily puzzle</span><span class="tag">Wordplay</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="/bible-off/">
+      <div class="art" aria-hidden="true" style="background:#3a2a1c">
+        <svg viewBox="0 0 240 120" role="presentation">
+          <rect width="240" height="120" rx="4" fill="#3a2a1c"/>
+          <path d="M120 34c-14-8-34-9-50-4v58c16-5 36-4 50 4c14-8 34-9 50-4V30c-16-5-36-4-50 4z" fill="#f1e4c8"/>
+          <path d="M120 34v58" stroke="#b08a52" stroke-width="2"/>
+          <path d="M80 46h28M80 56h28M80 66h22M132 46h28M132 56h28M132 66h22" stroke="#b9a37c" stroke-width="2.5" stroke-linecap="round"/>
+          <text x="196" y="44" font-family="Georgia,serif" font-size="30" font-weight="700" fill="#e0b25a">?</text>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Bible Off</h2>
+        <p>Bible trivia. Answer 10 questions in a row, and one wrong answer knocks you off the path.</p>
+        <div class="tags"><span class="tag">Solo or with friends</span><span class="tag">Trivia</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="/teachers-pet/">
+      <div class="art" aria-hidden="true" style="background:#2f6b4f">
+        <svg viewBox="0 0 240 120" role="presentation">
+          <rect width="240" height="120" rx="4" fill="#8a5a2b"/>
+          <rect x="8" y="8" width="224" height="104" rx="3" fill="#2f6b4f"/>
+          <text x="28" y="56" font-family="Chalkboard SE,Marker Felt,Comic Sans MS,sans-serif" font-size="28" fill="#f4f6ef">ABC</text>
+          <text x="28" y="92" font-family="Chalkboard SE,Marker Felt,Comic Sans MS,sans-serif" font-size="28" fill="#f4f6ef">1 2 3</text>
+          <path d="M172 56 C160 44 138 50 140 68 C142 84 158 94 172 90 C186 94 202 84 204 68 C206 50 184 44 172 56Z" fill="#d94a3d"/>
+          <path d="M172 56 Q170 44 175 38" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M175 48 Q188 36 198 42 Q188 54 175 48Z" fill="#4caf50"/>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Teacher's Pet</h2>
+        <p>Classroom trivia made for Gab. Play against teachers or Grade 3 to 6 questions, 10 in a row.</p>
+        <div class="tags"><span class="tag">Solo or with friends</span><span class="tag">Trivia</span></div>
+      </div>
+    </a>
+
     <a class="tile" href="/crossword/">
       <div class="art" aria-hidden="true" style="background:#1d2420">
         <svg viewBox="0 0 240 120">
@@ -211,29 +316,20 @@ footer{color:var(--muted);font-size:.85rem}
       </div>
     </a>
 
-    <a class="tile" href="/solitaire/">
-      <div class="art" aria-hidden="true" style="background:#1f4635">
+    <a class="tile" href="/heaps-dodgy-cant/">
+      <div class="art" aria-hidden="true" style="background:#1b273b">
         <svg viewBox="0 0 240 120">
-          <rect x="0" y="0" width="240" height="120" rx="4" fill="#2b5a46"/>
-          <defs>
-            <path id="lh" d="M50 92C22 70 5 52 5 31 5 16 16 6 29 6c10 0 17 6 21 14 4-8 11-14 21-14 13 0 24 10 24 25 0 21-17 39-45 61z"/>
-            <path id="ls" d="M50 4C38 22 8 38 8 60c0 14 11 24 24 24 7 0 13-3 16-8-1 9-5 15-12 20h28c-7-5-11-11-12-20 3 5 9 8 16 8 13 0 24-10 24-24C92 38 62 22 50 4z"/>
-          </defs>
-          <g transform="translate(36 22) rotate(-14)"><rect width="52" height="74" rx="5" fill="#8a2e2a" stroke="#fbf6ea" stroke-width="3"/><circle cx="26" cy="37" r="8" fill="#b5473f"/></g>
-          <g transform="translate(92 14)"><rect width="56" height="80" rx="5" fill="#fffdf7" stroke="#cfc8b8"/>
-            <text x="6" y="17" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#c0392b">A</text>
-            <use href="#lh" transform="translate(14 28) scale(.28)" fill="#c0392b"/></g>
-          <g transform="translate(152 26) rotate(12)"><rect width="56" height="80" rx="5" fill="#fffdf7" stroke="#cfc8b8"/>
-            <text x="6" y="17" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#1d2420">K</text>
-            <rect x="12" y="24" width="32" height="44" rx="3" fill="none" stroke="#1d2420" stroke-width="1.5"/>
-            <text x="28" y="50" font-family="Georgia,serif" font-size="18" font-weight="700" text-anchor="middle" fill="#1d2420">K</text>
-            <use href="#ls" transform="translate(22 53) scale(.12)" fill="#1d2420"/></g>
+          <rect width="240" height="120" rx="4" fill="#24324a"/>
+          <line x1="14" x2="226" y1="30" y2="30" stroke="#ffc62b" stroke-dasharray="5 4" stroke-width="1.5"/>
+          <polyline points="14,62 44,50 74,68 104,42 134,58 164,36" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="164" cy="36" r="5" fill="#fff"/>
+          <g><rect x="22" y="82" width="34" height="30" rx="4" fill="#f5f7f9"/><rect x="62" y="82" width="34" height="30" rx="4" fill="#f5f7f9"/><rect x="102" y="82" width="34" height="30" rx="4" fill="#ffc62b"/><rect x="142" y="82" width="34" height="30" rx="4" fill="#f5f7f9"/><rect x="182" y="82" width="34" height="30" rx="4" fill="#f5f7f9"/></g>
+          <g><circle cx="39" cy="97" r="8" fill="#2b6cb0"/><circle cx="79" cy="97" r="8" fill="#0f766e"/><circle cx="119" cy="97" r="8" fill="#b51d52"/><circle cx="159" cy="97" r="8" fill="#6b3fa0"/><circle cx="199" cy="97" r="8" fill="#8a4b08"/></g>
         </svg>
       </div>
       <div class="body">
-        <h2>Solitaire</h2>
-        <p>Classic Klondike patience. Build each suit from ace to king. Drag or tap to move, with unlimited undo.</p>
-        <div class="tags"><span class="tag">1 player</span><span class="tag">Draw 1 or 3</span><span class="tag">Hints</span></div>
+        <h2>Heaps Dodgy Can't</h2>
+        <p>You're all on the board. Some of you can do the right thing. Some of you can't, and they won't say so.</p>
+        <div class="tags"><span class="tag">1–10 players</span><span class="tag">Online</span><span class="tag">Bots fill seats</span></div>
       </div>
     </a>
 
