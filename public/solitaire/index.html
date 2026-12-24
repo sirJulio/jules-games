@@ -223,6 +223,8 @@ function applyOpts() {
 }
 const blankStats = () => ({ played: 0, won: 0, best: 0, fewest: 0, streak: 0, bestStreak: 0 });
 const stats = Object.assign({ d1: blankStats(), d3: blankStats() }, load(STATS_KEY));
+// Games won on this device before there were badges
+JGBadges.past('solitaire', [[1, stats.d1], [3, stats.d3]].filter(([, s]) => s.won).map(([draw, s]) => ({ won: true, draw, secs: s.best || Infinity, helped: true, streak: s.bestStreak })));
 
 // ---------- Dealing. Deals are numbered, so the same number always gives the same cards (for sharing).
 function rng(seed) {
@@ -309,6 +311,7 @@ function undo() {
   if (busy || !undoStack.length) return;
   G = JSON.parse(undoStack.pop());
   G.moves++;            // undoing still counts as a move, as in most solitaire games
+  G.helped = true;      // no "without undo or a hint" badge for this deal
   after(true);
 }
 function after(isUndo) {
@@ -371,6 +374,7 @@ function clearHint() {
 function hint() {
   if (busy || G.done) return;
   clearHint();
+  G.helped = true;
   const m = findMove();
   if (!m) return toast('No moves left. Undo, or start a new game.');
   if (m.key === 'k') { (topOf(G.stock) ? els[topOf(G.stock).id] : slots.k).classList.add('hint'); toast(G.stock.length ? 'Turn over a card from the pile' : 'Turn the pile back over'); }
@@ -438,6 +442,7 @@ function win() {
     $('winText').textContent = `${newBest ? 'A new best time! ' : ''}Deal ${G.num}, draw ${G.draw}.`;
     $('winStats').innerHTML = dl([['Time', fmt(G.secs)], ['Moves', G.moves], ['Best time', fmt(st.best)], ['Games won', `${st.won} of ${st.played}`], ['Winning streak', st.streak]]);
     $('winDlg').showModal();
+    JGBadges.finish('solitaire', { won: true, draw: G.draw, secs: G.secs, helped: !!G.helped, streak: st.streak });
   }, reduce ? 300 : order.length * 35 + 900);
 }
 function dl(rows) { return rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }

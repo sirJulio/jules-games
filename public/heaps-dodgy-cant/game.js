@@ -50,6 +50,7 @@ function got(m) {
   endAt = m.left != null ? Date.now() + m.left : 0;
   const g = m.game, key = g ? [g.phase, g.meeting, g.chair].join() : "lobby";
   if (key !== ui.key) ui = { key, pick: [], power: null, card: null };
+  if (m.badges) JGBadges.show(m.badges);
   draw();
 }
 
@@ -80,7 +81,7 @@ function lobby(m) {
   app.innerHTML = `<div class="lobby"><div class="card">
       <span class="small">Room code</span><div class="code">${esc(code)}</div>
       <button class="btn go" data-k="share">Send an invite link</button></div>
-    <div class="card"><h2>In the room</h2><ul class="people">${m.people.map((p, i) => `<li class="${p.on ? "" : "off"}"><b>${esc(p.name)}${i === m.you ? " (you)" : ""}</b>${p.host ? `<span class="small">host</span>` : ""}${p.on ? "" : `<span class="small">away</span>`}${m.host && i !== m.you ? `<button class="link" data-k="kick" data-i="${i}">Remove</button>` : ""}</li>`).join("")}</ul>
+    <div class="card"><h2>In the room</h2><ul class="people">${m.people.map((p, i) => `<li class="${p.on ? "" : "off"}"><b>${esc(p.name)}${i === m.you ? " (you)" : ""}</b>${JGBadges.pins(p.pins)}${p.host ? `<span class="small">host</span>` : ""}${p.on ? "" : `<span class="small">away</span>`}${m.host && i !== m.you ? `<button class="link" data-k="kick" data-i="${i}">Remove</button>` : ""}</li>`).join("")}</ul>
       ${m.host ? `<div class="step"><span>Seats</span><button class="btn" data-k="fewer" aria-label="Fewer seats" ${m.seats <= 5 ? "disabled" : ""}>−</button><b>${n}</b><button class="btn" data-k="more" aria-label="More seats" ${m.seats >= 10 ? "disabled" : ""}>+</button></div>` : ""}
       <p class="small">${bots ? `${bots} ${bots === 1 ? "seat" : "seats"} will be filled by bots.` : "Every seat is taken by a person."}</p>
       ${m.host ? `<button class="btn go" data-k="start">Call the meeting to order</button>` : `<p>Waiting for the host to start.</p>`}</div>
@@ -144,7 +145,7 @@ function seat(g, s, i, sel) {
   else if ((r && r.names && i in r.names) || (g.finalVotes && i in g.finalVotes)) vote = `<span class="vote t">→ ${nm(g, r && r.names ? r.names[i] : g.finalVotes[i])}</span>`;
   const waiting = g.waiting.includes(i), tag = out ? "sacked" : g.away && g.away[i] ? "away" : s.bot ? "bot" : i === g.me ? "you" : "";
   const cls = ["seat", i === g.me && "me", can && "can-pick", on && "picked", waiting && !over && "wait", g.away && g.away[i] && "away"].filter(Boolean).join(" ");
-  const inner = `${job}<span class="face" style="--c:${COLOURS[i]}" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span><span class="nm">${nm(g, i)}</span>${show ? `<span class="role ${s.role}">${ROLE[s.role]}</span>` : `<span class="tag">${tag}</span>`}${vote}`;
+  const inner = `${job}<span class="face" style="--c:${COLOURS[i]}" aria-hidden="true">${esc([...s.name][0] || "?").toUpperCase()}</span><span class="nm">${nm(g, i)}</span>${g.pins && g.pins[i] ? `<span class="badges">${JGBadges.pins(g.pins[i])}</span>` : ""}${show ? `<span class="role ${s.role}">${ROLE[s.role]}</span>` : `<span class="tag">${tag}</span>`}${vote}`;
   return can ? `<button type="button" class="${cls}" data-k="seat${i}" data-seat="${i}" aria-pressed="${on}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
 }
 

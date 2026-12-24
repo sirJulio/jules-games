@@ -45,6 +45,7 @@
       signIn: "Sign in", changeName: "Change my name", setPin: "Keep my name with a PIN", other: "Sign in as someone else",
       signOut: "Sign out on this device",
       pinOn: "PIN set: sign in on any device with your name and PIN.", pinOff: "No PIN yet: your name lives only on this device.",
+      badges: "My badges",
       none: "Not signed in. Sign in to put your name on the scoreboards.",
     },
     da: {
@@ -63,6 +64,7 @@
       signIn: "Log ind", changeName: "Skift mit navn", setPin: "Behold mit navn med en PIN", other: "Log ind som en anden",
       signOut: "Log ud på denne enhed",
       pinOn: "PIN sat: log ind på enhver enhed med navn og PIN.", pinOff: "Ingen PIN endnu: dit navn findes kun på denne enhed.",
+      badges: "Mine mærker",
       none: "Ikke logget ind. Log ind for at komme på resultatlisterne.",
     },
   };
@@ -264,6 +266,7 @@
     const label = p.name || t("signIn");
     btn.title = label; btn.setAttribute("aria-label", p.name ? `${p.name}: ${t("changeName")}` : t("signIn"));
     const ic = o.itemClass || "", items = [
+      ["badges", t("badges")],
       ["rename", t("changeName")],
       ["pin", p.pinned ? t("other") : t("setPin")],
       ...(o.extra || []).map((x, i) => ["x" + i, typeof x.label === "function" ? x.label() : x.label]),
@@ -274,7 +277,8 @@
     for (const b of menu.querySelectorAll("button")) b.onclick = () => {
       menu.hidden = true; btn.setAttribute("aria-expanded", "false");
       const k = b.dataset.k;
-      if (k === "rename") ask();
+      if (k === "badges") window.JGBadges.open();
+      else if (k === "rename") ask();
       else if (k === "pin") { if (p.pinned) { signOut(); ask(); } else ask({ focusPin: true }); }
       else if (k === "out") { signOut(); if (!o.quietSignOut) ask(); }
       else o.extra[+k.slice(1)].onClick();
@@ -286,9 +290,15 @@
     get, id: () => P.id, name: () => P.name, pinned: () => P.pinned,
     ask, signOut, mount,
     onChange(fn) { listeners.push(fn); },
+    lang: () => lang,
     setLang(l) { lang = STR[l] ? l : "en"; renderChips(); },
     closeMenus() { for (const c of chips) c.close(); },
     // Sign in if needed, then hand back the player (or null if they cancelled).
     async ensure(opts) { return P.name ? get() : ask(opts); },
   };
+
+  // ---------- Badges (/shared/badges.mjs) load by themselves after the page; calls made before then wait in "early"
+  const early = [], later = (fn) => (...args) => { early.push([fn, args]); };
+  window.JGBadges = { early, finish: later("finish"), past: later("past"), sync: later("sync"), show: later("show"), open: later("open"), pins: () => "" };
+  const s = document.createElement("script"); s.type = "module"; s.src = "/shared/badges.mjs"; document.head.append(s);
 })();

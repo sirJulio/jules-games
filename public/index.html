@@ -28,6 +28,7 @@ header{display:grid;gap:6px}
 .home:hover{color:var(--fg)}
 h1{font-family:var(--display);font-size:clamp(2rem,6vw,3rem);line-height:1.05;margin:0;text-wrap:balance}
 .lede{margin:0;color:var(--muted);max-width:60ch}
+.titlerow{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:1fr;gap:16px}
 .tile{display:grid;grid-template-rows:auto 1fr;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;
   color:inherit;text-decoration:none;transition:transform .15s ease, box-shadow .15s ease}
@@ -59,10 +60,11 @@ footer{color:var(--muted);font-size:.85rem}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,500;62..125,800&display=swap"><link rel="stylesheet" href="https://jdunne.au/jd-bridge.css">
 </head>
 <body>
+<script src="/shared/player.js"></script>
 <div class="wrap">
   <nav class="jd-crumbs" aria-label="Breadcrumb"><div class="jd-wrap"><ol><li><a href="https://jdunne.au/">jdunne.au</a></li><li><span aria-current="page">Games</span></li></ol><a class="jd-private-link" href="https://resources.jdunne.au/">Private sites</a></div></nav>
   <header>
-    <h1>Games</h1>
+    <div class="titlerow"><h1>Games</h1><span id="playerChip"></span></div>
     <p class="lede">Games to play with friends, right in the browser. Share a link and you're at the same table, on any phone, tablet or computer. No app, no account.</p>
   </header>
 
@@ -352,5 +354,6 @@ footer{color:var(--muted);font-size:.85rem}
 
   <footer>Part of <a href="https://jdunne.au" style="color:inherit">jdunne.au</a>.</footer>
 </div>
+<script>JGPlayer.mount(document.getElementById("playerChip"))</script>
 </body>
 </html>

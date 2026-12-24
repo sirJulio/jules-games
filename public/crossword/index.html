@@ -491,6 +491,7 @@ function showDone() {
   $('submitBox').hidden = !clean;
   if (clean) offerScore();
   $('doneDlg').showModal();
+  JGBadges.finish('crossword', { won: true, date: P.date, onDay: P.date === perthDate(), secs: Math.floor(S.elapsed), checks: S.checks, reveals: S.reveals });
 }
 
 // ---------- Scoreboard
@@ -559,7 +560,7 @@ async function openScores(date) {
     const d = await fetchBoard(date);
     if (!d.top.length) $('sbBody').innerHTML = '<p>Nobody has finished this one yet. Be the first!</p>';
     else {
-      const row = r => `<tr class="${r.me ? 'me' : ''}"><td class="rank">${r.rank}</td><td>${esc(r.name)}</td><td class="num">${fmt(r.secs)}</td><td class="num">${r.checks || ''}</td></tr>`;
+      const row = r => `<tr class="${r.me ? 'me' : ''}"><td class="rank">${r.rank}</td><td>${esc(r.name)}${JGBadges.pins(r.pins)}</td><td class="num">${fmt(r.secs)}</td><td class="num">${r.checks || ''}</td></tr>`;
       $('sbBody').innerHTML = `<table class="sb"><thead><tr><th>#</th><th>Name</th><th class="num">Time</th><th class="num">Checks</th></tr></thead><tbody>` +
         d.top.map(row).join('') + (d.mine ? `<tr class="gap"><td colspan="4">⋯</td></tr>${row(d.mine)}` : '') + '</tbody></table>';
     }

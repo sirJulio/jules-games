@@ -153,3 +153,4 @@ dialog:not(.jgp-dlg) h2{font-size:1.35rem;font-weight:800;font-stretch:112%;marg
 }
 @media (max-width:859px){.left{display:grid;gap:10px}}
 @media (prefers-reduced-motion:reduce){.xsign .old i{animation-duration:.01s;animation-delay:0s}.xsign .new{animation-duration:.01s;animation-delay:.02s}}
+.seat .badges{display:flex;justify-content:center;margin-top:-2px}.seat .badges span{margin:0 -1px!important}

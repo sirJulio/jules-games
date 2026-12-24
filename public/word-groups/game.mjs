@@ -105,6 +105,7 @@ $('submit').addEventListener('click',()=>{
   if(result==='repeat') { message('Already tried that group. No mistake counted.'); return; }
   state=updated;chosen.clear();save();draw();
   message(resultMessage() || ({correct:'That’s a group!',close:'One away.',wrong:'Not quite.'}[result]));
+  if(state.phase!=='playing') JGBadges.finish('words',{won:state.phase==='won',mistakes:state.mistakes,date:puzzle.date,onDay:puzzle.date===melbourneDate()});
   (state.phase==='playing' ? $('board').querySelector('button') : ($('results-title') ?? $('share')))?.focus();
 });
 $('share').addEventListener('click',async()=>{
@@ -126,6 +127,11 @@ try {
     $('archive').replaceChildren(...entries.map(p=>{const o=el('option',label(p.date));o.value=p.date;return o;}));
     $('archive').disabled=false;
     selectDate(new URL(location.href).searchParams.get('date'));
+    // puzzles solved on this device before there were badges
+    JGBadges.past('words',entries.map(p=>{
+      let saved; try { saved=JSON.parse(localStorage.getItem(prefix+p.date)); } catch { /* Ignore damaged save. */ }
+      const s=restore(p,saved?.guesses); return {won:s.phase==='won',mistakes:s.mistakes,date:p.date,onDay:false};
+    }).filter(f=>f.won));
   }
 } catch {
   $('edition').textContent='Puzzle could not load';

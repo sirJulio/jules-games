@@ -719,6 +719,7 @@ function showDone() {
   if (!clean) rows.push(['', 'Best times count games without hints.']);
   $('doneStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   $('doneDlg').showModal();
+  if (!G.counted) { G.counted = true; save(); JGBadges.finish('sudoku', { won: true, level: G.level, mistakes: G.mistakes | 0, hints: G.hints | 0, daily: G.daily || null }); }
   offerScore();
 }
 
@@ -788,7 +789,7 @@ async function loadBoard(board) {
     if (!d.top.length) {
       $('sbBody').innerHTML = `<p>${board.startsWith('daily:') ? 'Nobody has finished today’s puzzle yet. Be the first!' : 'No scores here yet. Be the first!'}</p>`;
     } else {
-      const row = r => `<tr class="${r.me ? 'me' : ''}"><td class="rank">${r.rank}</td><td>${esc(r.name)}</td><td class="num">${r.score.toLocaleString('en-AU')}</td><td class="num">${fmt(r.secs)}</td></tr>`;
+      const row = r => `<tr class="${r.me ? 'me' : ''}"><td class="rank">${r.rank}</td><td>${esc(r.name)}${JGBadges.pins(r.pins)}</td><td class="num">${r.score.toLocaleString('en-AU')}</td><td class="num">${fmt(r.secs)}</td></tr>`;
       $('sbBody').innerHTML = `<table class="sb"><thead><tr><th>#</th><th>Name</th><th class="num">Score</th><th class="num">Time</th></tr></thead><tbody>` +
         d.top.map(row).join('') + (d.mine ? `<tr class="gap"><td colspan="4">⋯</td></tr>${row(d.mine)}` : '') + '</tbody></table>';
       $('sbBody').querySelector('tr.me')?.scrollIntoView({ block: 'nearest' });

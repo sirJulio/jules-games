@@ -21,6 +21,7 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
+- `src/badges.js` — achievement badges (see **Badges** below)
 - `src/players.js` — players: names kept with a PIN, and moving scores to a player
 - `wrangler.toml` — Cloudflare settings
 
@@ -78,6 +79,22 @@ GET  /api/player/<id>/games                a player's SmukkeGammon games
 The Daily Crossword uses it too.
 
 Kris Kringle keeps its own PINs: each event's organiser lists the people, and each person's PIN only opens that event.
+
+## Badges
+
+Achievement badges for every game, kept in D1 (tables `badges` and `badge_pins`, created on first use). `public/shared/player.js` loads them on every page with the sign-in button; **My badges** in that button's menu opens the shelf.
+
+- `public/shared/badge-list.mjs`: every badge, and the rules for what a finished game earns. `badge-art.mjs` holds the drawings.
+- `public/shared/badges.mjs`: the shelf, the "New badge" pop-up, and sending badges to the server.
+- `src/badges.js`: storage, badges that saved scores already prove, and pinned badges on scoreboards.
+- `src/dodgy/badges.js`: Heaps Dodgy Can't, worked out on the server when a game ends.
+
+A new game needs a group in `badge-list.mjs`, a drawing per badge, a rule, and one call when a game ends: `JGBadges.finish("chess", { won: true })`. A new game also means All-Rounder and Clean Sweep need it, for anyone who hasn't earned them yet.
+
+```
+POST /api/badges       {player,earned:[ids]}   what this player has, after adding anything new
+POST /api/badges/pins  {player,pins:[ids]}     up to three to show beside the name
+```
 
 ## Game history
 

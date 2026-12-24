@@ -1,4 +1,5 @@
 import { nameTaken } from "./players.js";
+import { withPins } from "./badges.js";
 // Daily crossword: one 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time.
 // Puzzles come from the bank in src/crossword-puzzles.js; the Worker only serves today's and earlier ones,
 // so nobody can peek ahead. Scores live in D1 (binding DB), table "crossword_scores", created on first use.
@@ -79,13 +80,14 @@ async function board(db, url, today) {
   const date = url.searchParams.get("date") || today, player = url.searchParams.get("player") || "";
   if (!DATE.test(date)) return json({ error: "bad date" }, 400);
   const { results } = await db.prepare(`SELECT player, name, secs, checks FROM crossword_scores WHERE date = ?1 ${ORDER} LIMIT 20`).bind(date).all();
-  const out = { date, top: results.map(({ player: p, ...r }, i) => ({ rank: i + 1, ...r, me: !!player && p === player })) };
+  const out = { date, top: (await withPins(db, results)).map(({ player: p, ...r }, i) => ({ rank: i + 1, ...r, me: !!player && p === player })) };
   if (player && !out.top.some((r) => r.me)) {
     const mine = await db.prepare("SELECT name, secs, checks, at FROM crossword_scores WHERE date = ?1 AND player = ?2").bind(date, player).first();
     if (mine) {
       const ahead = await db.prepare("SELECT COUNT(*) AS n FROM crossword_scores WHERE date = ?1 AND (secs < ?2 OR (secs = ?2 AND (checks < ?3 OR (checks = ?3 AND at < ?4))))")
         .bind(date, mine.secs, mine.checks, mine.at).first();
       out.mine = { rank: ahead.n + 1, name: mine.name, secs: mine.secs, checks: mine.checks, me: true };
+      const [{ pins }] = await withPins(db, [{ player }]); if (pins) out.mine.pins = pins;
     }
   }
   out.players = (await db.prepare("SELECT COUNT(*) AS n FROM crossword_scores WHERE date = ?1").bind(date).first()).n;

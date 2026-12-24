@@ -1,4 +1,5 @@
 import { nameTaken } from "./players.js";
+import { withPins } from "./badges.js";
 // Sudoku scoreboards, kept in the D1 database (binding DB), table "sudoku_scores".
 // GET  /api/sudoku/scores?board=hard          → top 20 for a level (each player's best)
 // GET  /api/sudoku/scores?board=daily:2026-12-03 → top 20 for that day's puzzle
@@ -44,13 +45,13 @@ async function board(db, url) {
   const b = url.searchParams.get("board") || "";
   if (!BOARD.test(b)) return json({ error: "bad board" }, 400);
   const { results } = await db.prepare(`${BEST} ORDER BY score DESC, secs ASC LIMIT 20`).bind(b).all();
-  const out = { board: b, top: results.map(({ player, ...r }, i) => ({ rank: i + 1, ...r, me: player === url.searchParams.get("player") })) };
+  const out = { board: b, top: (await withPins(db, results)).map(({ player, ...r }, i) => ({ rank: i + 1, ...r, me: player === url.searchParams.get("player") })) };
   const player = url.searchParams.get("player");
   if (player && !out.top.some((r) => r.me)) {
     const mine = await db.prepare(`${BEST} AND player = ?2`).bind(b, player).first();
     if (mine) {
       const ahead = await db.prepare(`SELECT COUNT(*) AS n FROM (${BEST}) WHERE score > ?2 OR (score = ?2 AND secs < ?3)`).bind(b, mine.score, mine.secs).first();
-      const { player: _, ...r } = mine;
+      const { player: _, ...r } = (await withPins(db, [mine]))[0];
       out.mine = { rank: ahead.n + 1, ...r, me: true };
     }
   }
