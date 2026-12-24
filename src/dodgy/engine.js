@@ -3,9 +3,11 @@
 import { GOOD, DODGY, LINES, PLACARDS, COMPANIES, HEADLINES } from "./words.js";
 
 export const CANTS = { 5: 2, 6: 2, 7: 3, 8: 3, 9: 4, 10: 4 };          // can'ts in total, ringleader included
-export const START = { 5: 4, 6: 4, 7: 5, 8: 5, 9: 6, 10: 6 };          // starting share price
+export const START = { 5: 7, 6: 6, 7: 8, 8: 8, 9: 9, 10: 9 };          // starting share price
 export const LINE_ABOVE = 2;                                            // "too big to fail" = start + this
-export const WIN = 5;
+export const WIN = 6;                                                   // good policies for the cans to win
+export const LIMIT = 5;                                                 // dodgy policies before the emergency AGM
+export const DECK = { good: 9, dearGood: 3, dodgy: 13, richDodgy: 4 };  // "dear" and "rich" ones move shares by $2
 export const COST = { audit: 1, leak: 1, spill: 2 };
 export const MIN_TO_SPEND = 3;
 
@@ -27,7 +29,7 @@ export function newGame(people, rnd = Math.random) {
     seats: people.map((p) => ({ name: p.name, bot: !!p.bot, role: "can", out: false, placard: null, ready: !!p.bot })),
     phase: "roles", meeting: 1, chair: Math.floor(rnd() * n), price: START[n], line: START[n] + LINE_ABOVE, prices: [START[n]],
     good: 0, bad: 0, failed: 0, lastMovers: [], sacked: 0,
-    deck: shuffle([...deal(GOOD, 3, 6), ...deal(DODGY, 4, 7)], rnd), binned: [],
+    deck: shuffle([...deal(GOOD, DECK.dearGood, DECK.good - DECK.dearGood), ...deal(DODGY, DECK.richDodgy, DECK.dodgy - DECK.richDodgy)], rnd), binned: [],
     cur: null, votes: {}, history: [], feed: [], feedN: 0, result: null,
   };
   order.slice(0, CANTS[n]).forEach((s, i) => { g.seats[s].role = i === 0 ? "heaps" : "cant"; });
@@ -217,9 +219,9 @@ function pass(g, card) {
   if (isGood(card)) g.good++; else g.bad++;
   news(g, `Passed: "${card.text}". ${isGood(card) ? "Good" : "Dodgy"}, and shares ${card.d < 0 ? "drop" : "rise"} $${Math.abs(card.d)}.`, isGood(card) ? "good" : "dodgy");
   const done = () => g.history.push(record(g, {}));
-  if (g.good >= WIN) { done(); return end(g, "cans", "policies", "Five good policies. The company accidentally became decent."); }
+  if (g.good >= WIN) { done(); return end(g, "cans", "policies", "Six good policies. The company accidentally became decent."); }
   if (g.price <= 0) { done(); return end(g, "cants", "takeover", "The share price hit $0 and the company was taken over."); }
-  if (g.bad >= WIN) { done(); g.votes = {}; g.phase = "agm"; news(g, "Five dodgy policies. An emergency AGM is called: name the heaps dodgy can't, or it's all over.", "alert"); return; }
+  if (g.bad >= LIMIT) { done(); g.votes = {}; g.phase = "agm"; news(g, "Five dodgy policies. An emergency AGM is called: name the heaps dodgy can't, or it's all over.", "alert"); return; }
   g.phase = "explain";
 }
 
@@ -276,7 +278,7 @@ export function view(g, seat) {
   };
   const v = {
     me: me ? seat : -1, n: g.n, company: g.company, phase: g.phase, meeting: g.meeting, chair: g.chair,
-    price: g.price, line: g.line, prices: g.prices, good: g.good, bad: g.bad, failed: g.failed, cants: CANTS[g.n], sacked: g.sacked,
+    price: g.price, line: g.line, prices: g.prices, good: g.good, bad: g.bad, win: WIN, limit: LIMIT, failed: g.failed, cants: CANTS[g.n], sacked: g.sacked,
     seats: g.seats.map((s, i) => ({ name: s.name, bot: s.bot, out: s.out, placard: s.placard, role: knows(i) ? s.role : null })),
     lastMovers: g.lastMovers, movers: c ? c.movers : [], waiting: pending(g), history: g.history.map(mine), feed: g.feed, result: g.result,
   };
