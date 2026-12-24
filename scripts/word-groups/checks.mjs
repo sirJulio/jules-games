@@ -4,7 +4,7 @@ import { validatePuzzles } from '../../public/word-groups/engine.mjs';
 const DAY = 86400000;
 export const NEARBY_DAYS = 14;      // words are kept fresh across this many days either side
 export const MAX_NEARBY_WORDS = 2;  // how many words may also appear in those nearby puzzles
-export const TITLE_DAYS = 180;      // a category title isn't reused within this many days
+export const TITLE_DAYS = 119;      // a category title isn't reused within this many days
 
 export const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY;
