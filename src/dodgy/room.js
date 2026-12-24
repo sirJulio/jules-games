@@ -3,7 +3,7 @@
 //
 // In:  {type:"hello",player,name} then {type:"seats",n} {type:"start"} {type:"again"} {type:"kick",i} {type:"act",a:{do:…}} {type:"ping"}
 // Out: {type:"room",…} (lobby and who's here) with .game = view(g, seat) once it has started, or {type:"error",text}
-import { newGame, act, next, pending, isAuto, view, alive } from "./engine.js";
+import { newGame, act, next, pending, isAuto, view, RULES } from "./engine.js";
 import { decide, chatter } from "./bots.js";
 import { BOTS, LINES, PLACARDS } from "./words.js";
 import { nameTaken } from "../players.js";
@@ -28,6 +28,7 @@ export class BoardRoom {
 
   async load() {
     if (!this.r) this.r = (await this.ctx.storage.get("room")) || { people: [], seats: 5, game: null, ids: [], botAt: 0, phaseKey: "", deadline: 0, chatAt: 0, seenFeed: 0 };
+    if (this.r.game && this.r.game.rules !== RULES) { this.r.game = null; this.r.ids = []; }   // saved under older rules: back to the lobby
     return this.r;
   }
 
