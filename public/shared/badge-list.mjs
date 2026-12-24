@@ -8,12 +8,12 @@ const [b, s, g] = ["bronze", "silver", "gold"];
 
 export const GROUPS = [
   { id: "dodgy", name: "Heaps Dodgy Can't", href: "/heaps-dodgy-cant/", colour: "#46618c", badges: [
-    B("dodgy-x", "Too Big to Fail", "Be the heaps dodgy can't and win by renaming the company X.", "You renamed the company X. Shameless.", g, "x", "server"),
+    B("dodgy-x", "Too Big to Fail", "Be the heaps grubby can't and win by renaming the company X.", "You renamed the company X. Shameless.", g, "x", "server"),
     B("dodgy-silent", "Silent Partner", "Be a can't when your ringleader becomes X.", "You saw nothing. You knew everything.", g, "silent", "server"),
     B("dodgy-sink", "Hostile Takeover", "Win as a can't by sinking the share price to $0.", "Glub glub went the shareholders.", s, "sink", "server"),
-    B("dodgy-hide", "Just a Pot Plant", "Be the heaps dodgy can't and survive the AGM.", "Nobody suspects the ficus.", s, "hide", "server"),
+    B("dodgy-hide", "Just a Pot Plant", "Be the heaps grubby can't and survive the AGM.", "Nobody suspects the ficus.", s, "hide", "server"),
     B("dodgy-clean", "Clean Hands", "Win as a can after chairing at least twice and never passing a dodgy policy.", "Squeaky. Almost suspicious.", s, "clean", "server"),
-    B("dodgy-fired", "You're Fired", "As a can, call the resignation that sacks the heaps dodgy can't.", "Mind the door on their way out.", g, "fired", "server"),
+    B("dodgy-fired", "You're Fired", "As a can, call the resignation that sacks the heaps grubby can't.", "Mind the door on their way out.", g, "fired", "server"),
     B("dodgy-nose", "Nose for It", "As a can, name the right person at a winning AGM.", "You could smell it from the car park.", b, "nose", "server"),
     B("dodgy-unfair", "Unfairly Dismissed", "Get sacked as a can, then watch the cans win without you.", "They'll be hearing from your lawyer.", g, "unfair", "server"),
   ] },
