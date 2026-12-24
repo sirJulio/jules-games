@@ -25,7 +25,7 @@ test("bots finish legal games at every board size", () => {
   for (let n = 5; n <= 10; n++) for (let k = 0; k < 12; k++) {
     const g = play(n, n * 1000 + k, (g) => {
       const inHands = g.phase === "movers" ? g.cur.movers.reduce((x, i) => x + (g.cur.sent[i] ? 1 : 2), 0) : g.phase === "chair" ? 2 : 0;
-      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 23, "a policy went missing in " + g.phase);
+      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 25, "a policy went missing in " + g.phase);
       assert.ok(g.price > 0);
     });
     assert.ok(g.result.side === "cans" || g.result.side === "cants");
@@ -79,7 +79,7 @@ test("sacked people can only hold up signs", () => {
 test("the winning good policy wins even at $0, and any earlier $0 loses", () => {
   for (const [good, side] of [[E.WIN - 1, "cans"], [E.WIN - 2, "cants"]]) {
     const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.good = good; g.price = 1;
-    const c = { text: "x", d: -1 }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, card: c }, { from: 2, card: { text: "y", d: 1 } }] };
+    const c = { text: "x", d: -1 }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, via: "price", card: c }, { from: 2, via: "mood", card: { text: "y", d: 1 } }] };
     E.act(g, 0, { do: "pass", card: 0 }); assert.equal(g.result.side, side);
   }
 });
@@ -91,8 +91,25 @@ test("sacking a can passes a dodgy policy; sacking a dodgy can't doesn't", () =>
     for (const i of E.alive(g)) E.act(g, i, { do: "vote", yes: true });
     E.next(g, rng(1));
     assert.equal(g.phase, phase); assert.equal(g.bad, bad0 + (role === "can" ? 1 : 0)); assert.equal(g.price > 5, role === "can");
-    assert.equal(g.deck.length + g.binned.length, role === "can" ? 22 : 23);
+    assert.equal(g.deck.length + g.binned.length, role === "can" ? 24 : 25);
   }
+});
+
+test("a mover's policy moves the share price, a shaker's moves brand sentiment", () => {
+  for (const [k, d, price, mood] of [[0, -2, 3, 3], [0, 2, 7, 3], [1, -2, 5, 5], [1, 2, 5, 1]]) {
+    const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.price = 5; g.mood = 3;
+    const c = { text: "x", d }, o = [{ from: 1, via: "price", card: c }, { from: 2, via: "mood", card: c }];
+    g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: o };
+    E.act(g, 0, { do: "pass", card: k }); assert.deepEqual([g.price, g.mood], [price, mood]);
+  }
+});
+
+test("a boycott drops the price every meeting until sentiment recovers, and can sink the company", () => {
+  const g = E.newGame(people(5), rng(1)), skip = () => { g.phase = "spend"; g.cur = { movers: [1, 2] }; E.act(g, g.chair, { do: "skip" }); };
+  g.price = 5; g.mood = 1; skip(); assert.equal(g.price, 5);
+  g.mood = 0; skip(); assert.equal(g.price, 4); skip(); assert.equal(g.price, 3);
+  g.mood = 1; skip(); assert.equal(g.price, 3);
+  g.price = 1; g.mood = 0; skip(); assert.equal(g.result.how, "takeover");
 });
 
 test("bad messages are refused without breaking the game", () => {

@@ -62,6 +62,11 @@ main{max-width:1080px;margin:0 auto;padding:4px 12px 32px}
 .price small{display:block;font-size:.72rem;font-weight:600;font-stretch:100%;color:#b9c5d4;margin-top:3px}
 .ticker svg{width:100%;height:62px;display:block;overflow:visible}
 .ticker text{font:600 10px Archivo,system-ui,sans-serif;fill:#c4cfdc}
+.brand{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.82rem;font-weight:600;color:#d5dee8}
+.brand .dots{display:flex;gap:4px}
+.brand .dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid #5d6f87}
+.brand .dots i.on{background:#ff9f5a;border-color:#ff9f5a}
+.brand.boycott span:last-child{color:#ff9dbb;font-weight:800}
 .tracks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .track{display:grid;gap:4px}
 .track span{font-size:.82rem;font-weight:600;color:#d5dee8}
@@ -78,6 +83,7 @@ main{max-width:1080px;margin:0 auto;padding:4px 12px 32px}
 .seat .tag{font-size:.7rem;line-height:1.15;color:var(--soft);min-height:1.15em}
 .seat .job{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:.68rem;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--hi);color:var(--ink);white-space:nowrap;z-index:1}
 .seat .job.mv{background:#a9d4ff}
+.seat .job.sh{background:#ffb884}
 .seat .vote{font-size:.72rem;font-weight:800;border-radius:4px;padding:1px 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vote.y{background:var(--goodbg);color:var(--good)}.vote.n{background:var(--dodgybg);color:var(--dodgy)}.vote.t{background:var(--ink);color:#fff}
 .seat .role{font-size:.7rem;font-weight:800}
