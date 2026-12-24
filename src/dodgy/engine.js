@@ -4,10 +4,11 @@ import { GOOD, DODGY, LINES, PLACARDS, COMPANIES, HEADLINES } from "./words.js";
 
 export const CANTS = { 5: 2, 6: 2, 7: 3, 8: 3, 9: 4, 10: 4 };          // can'ts in total, ringleader included
 export const START = { 5: 7, 6: 6, 7: 8, 8: 8, 9: 9, 10: 9 };          // starting share price
-export const LINE_ABOVE = 2;                                            // "too big to fail" = start + this
+export const X_LINE = { 5: 3, 6: 3, 7: 5, 8: 3, 9: 6, 10: 4 };         // "too big to fail": the ringleader can become X from this price
+export const X_AFTER = 3;                                               // ...once this many dodgy policies have passed
 export const WIN = 6;                                                   // good policies for the cans to win
 export const LIMIT = 5;                                                 // dodgy policies before the emergency AGM
-export const DECK = { good: 9, dearGood: 3, dodgy: 13, richDodgy: 4 };  // "dear" and "rich" ones move shares by $2
+export const DECK = { good: 9, dearGood: 3, dodgy: 14, richDodgy: 4 };  // "dear" and "rich" ones move shares by $2
 export const COST = { audit: 1, leak: 1, spill: 2 };
 export const MIN_TO_SPEND = 3;
 
@@ -27,8 +28,8 @@ export function newGame(people, rnd = Math.random) {
   const g = {
     n, company: pickSome(COMPANIES, 1, rnd)[0],
     seats: people.map((p) => ({ name: p.name, bot: !!p.bot, role: "can", out: false, placard: null, ready: !!p.bot })),
-    phase: "roles", meeting: 1, chair: Math.floor(rnd() * n), price: START[n], line: START[n] + LINE_ABOVE, prices: [START[n]],
-    good: 0, bad: 0, failed: 0, lastMovers: [], sacked: 0,
+    phase: "roles", meeting: 1, chair: Math.floor(rnd() * n), price: START[n], line: X_LINE[n], prices: [START[n]],
+    good: 0, bad: 0, failed: 0, lastMovers: [], sacked: 0, cleared: [],
     deck: shuffle([...deal(GOOD, DECK.dearGood, DECK.good - DECK.dearGood), ...deal(DODGY, DECK.richDodgy, DECK.dodgy - DECK.richDodgy)], rnd), binned: [],
     cur: null, votes: {}, history: [], feed: [], feedN: 0, result: null,
   };
@@ -61,7 +62,8 @@ export function canSpend(g) {
   const spillsLeft = (g.n < 7 ? 1 : 2) - g.sacked;
   return { audit: alive(g).filter((i) => i !== g.chair), leak: [...g.cur.movers], spill: spillsLeft > 0 ? alive(g).filter((i) => i !== g.chair) : [] };
 }
-export const canRebrand = (g) => g.phase === "pick" && g.price >= g.line && g.seats[g.chair].role !== "can";
+export const xReady = (g) => g.bad >= X_AFTER && g.price >= g.line;
+export const canRebrand = (g) => g.phase === "pick" && xReady(g) && g.seats[g.chair].role === "heaps";
 export const canBinBoth = (g) => g.phase === "chair" && g.good < WIN - 1 && g.cur.options.every((o) => isGood(o.card) && g.price + o.card.d <= 0);
 
 export function act(g, seat, a, rnd = Math.random) {
@@ -83,6 +85,7 @@ export function act(g, seat, a, rnd = Math.random) {
       const m = [...new Set(Array.isArray(a.movers) ? a.movers : [])];
       if (m.length !== 2 || !m.every((i) => others.includes(i))) fail("Pick two other board members.");
       if (blocked(g, m)) fail("Those two did it last time. Swap at least one.");
+      if (xReady(g) && !g.cleared.includes(seat)) { g.cleared.push(seat); news(g, `${nm(g, seat)} didn't rename the company. Either they're not the heaps dodgy can't, or they're playing it cool.`); }
       g.cur = { movers: m, sent: {}, hands: {}, claims: {}, before: g.price };
       g.votes = {}; g.phase = "vote";
       return;
@@ -168,7 +171,7 @@ export function claimText(chair, c) {
 
 function startPick(g) {
   g.phase = "pick"; g.cur = null; g.votes = {}; g.spill = null;
-  if (g.price >= g.line) news(g, `Shares are at $${g.price}: too big to fail. A can't in the chair can now rename the company and win.`, "alert");
+  if (xReady(g)) news(g, `Shares are at $${g.price}: too big to fail. If ${nm(g, g.chair)} is the heaps dodgy can't, they can rename the company right now and win.`, "alert");
 }
 function nextChair(g) {
   do { g.chair = (g.chair + 1) % g.n; } while (g.seats[g.chair].out);
@@ -209,9 +212,27 @@ export function next(g, rnd = Math.random) {
     g.seats[t].out = true; g.sacked++; g.seats[t].placard = "suck";
     if (g.seats[t].role === "heaps") return end(g, "cans", "sacked", `${nm(g, t)} was forced to resign, and was the heaps dodgy can't all along.`);
     news(g, `${nm(g, t)} is out, ${r.yes} to ${r.no}. They were a ${g.seats[t].role === "can" ? "can. Awkward." : "dodgy can't!"} They're now protesting outside.`, "alert");
+    if (g.seats[t].role === "can") return backfire(g, rnd);
     return nextChair(g);
   }
   if (r.kind === "agm") { g.finalists = r.top; g.votes = {}; g.phase = "runoff"; return; }
+}
+
+// The board sacked a can: in the chaos, the next dodgy policy in the pile passes by itself
+function backfire(g, rnd) {
+  if (!g.deck.some((c) => !isGood(c))) { g.deck.push(...g.binned); g.binned = []; shuffle(g.deck, rnd); }
+  let i = g.deck.length - 1; while (i >= 0 && isGood(g.deck[i])) i--;
+  if (i < 0) return nextChair(g);
+  const card = g.deck.splice(i, 1)[0];
+  g.bad++; setPrice(g, card.d);
+  g.history[g.history.length - 1].backfire = { target: g.spill.target, card };
+  news(g, `Sacking a can backfires. While everyone's distracted, "${card.text}" passes by itself, and shares rise $${card.d}.`, "dodgy");
+  if (g.bad >= LIMIT) return callAgm(g);
+  nextChair(g);
+}
+function callAgm(g) {
+  g.votes = {}; g.phase = "agm";
+  news(g, "Five dodgy policies. An emergency AGM is called: name the heaps dodgy can't, or it's all over.", "alert");
 }
 
 function pass(g, card) {
@@ -221,7 +242,7 @@ function pass(g, card) {
   const done = () => g.history.push(record(g, {}));
   if (g.good >= WIN) { done(); return end(g, "cans", "policies", "Six good policies. The company accidentally became decent."); }
   if (g.price <= 0) { done(); return end(g, "cants", "takeover", "The share price hit $0 and the company was taken over."); }
-  if (g.bad >= LIMIT) { done(); g.votes = {}; g.phase = "agm"; news(g, "Five dodgy policies. An emergency AGM is called: name the heaps dodgy can't, or it's all over.", "alert"); return; }
+  if (g.bad >= LIMIT) { done(); return callAgm(g); }
   g.phase = "explain";
 }
 
@@ -270,6 +291,7 @@ export function view(g, seat) {
     if (over) return h;
     const out = { meeting: h.meeting, chair: h.chair, movers: h.movers, before: h.before, passed: h.passed, claims: h.claims, votes: h.votes };
     if (h.binnedBoth) out.binnedBoth = true;
+    if (h.backfire) out.backfire = h.backfire;
     if (h.leak) out.leak = h.leak;
     if (h.audit) out.audit = { by: h.audit.by, target: h.audit.target, said: h.audit.said, ...(h.audit.by === seat ? { result: h.audit.result } : {}) };
     if (me && h.hands[seat]) { out.myHand = h.hands[seat]; out.mySent = h.sent[seat]; }
@@ -278,7 +300,7 @@ export function view(g, seat) {
   };
   const v = {
     me: me ? seat : -1, n: g.n, company: g.company, phase: g.phase, meeting: g.meeting, chair: g.chair,
-    price: g.price, line: g.line, prices: g.prices, good: g.good, bad: g.bad, win: WIN, limit: LIMIT, failed: g.failed, cants: CANTS[g.n], sacked: g.sacked,
+    price: g.price, line: g.line, xAfter: X_AFTER, xReady: xReady(g), cleared: g.cleared, prices: g.prices, good: g.good, bad: g.bad, win: WIN, limit: LIMIT, failed: g.failed, cants: CANTS[g.n], sacked: g.sacked,
     seats: g.seats.map((s, i) => ({ name: s.name, bot: s.bot, out: s.out, placard: s.placard, role: knows(i) ? s.role : null })),
     lastMovers: g.lastMovers, movers: c ? c.movers : [], waiting: pending(g), history: g.history.map(mine), feed: g.feed, result: g.result,
   };
