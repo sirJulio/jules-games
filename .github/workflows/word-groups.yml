@@ -1,0 +1,89 @@
+# Keeps about two weeks of Word Groups puzzles queued. Once a day Claude writes what's missing, each puzzle must pass
+# the checks in scripts/word-groups/, and the ones that pass are committed to main and deployed with nobody approving them.
+# Needs the repository secret ANTHROPIC_API_KEY. A failed run is retried by the next day's run; an issue is opened only
+# when fewer than 7 days are left. On a pull request that changes the writer, it prints sample puzzles and saves nothing.
+name: Word Groups puzzles
+
+on:
+  schedule:
+    - cron: "17 16 * * *" # 2:17 or 3:17 AM in Melbourne
+  workflow_dispatch:
+  pull_request:
+    paths: ["scripts/word-groups/**", ".github/workflows/word-groups.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  samples:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test tests/word-groups.test.mjs tests/word-groups-writer.test.mjs
+      - name: Write three sample puzzles
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/word-groups/generate.mjs --samples 3
+
+  top-up:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: word-groups-top-up
+    permissions:
+      contents: write # commit the new puzzles
+      actions: write # start the deploy
+      issues: write # say when the queue is running low
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+
+      - name: Write and check new puzzles
+        id: write
+        continue-on-error: true # whatever was accepted before a failure is still published below
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/word-groups/generate.mjs
+
+      - name: Test the puzzles, then commit and deploy them
+        run: |
+          if git diff --quiet -- public/word-groups/puzzles.json; then echo "Nothing new to publish."; exit 0; fi
+          node --test tests/word-groups.test.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/word-groups/puzzles.json
+          git commit -m "Word Groups: add new daily puzzles"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              gh workflow run deploy.yml --ref main # a push made with this token doesn't start the deploy by itself
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Raise an issue if the queue is running low
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch -q origin main && git checkout -q origin/main -- public/word-groups/puzzles.json
+          DAYS=$(node scripts/word-groups/generate.mjs --queue)
+          echo "$DAYS days queued" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DAYS" -ge 7 ]; then exit 0; fi
+          TITLE="Word Groups is running low on puzzles"
+          if [ "$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq length)" = 0 ]; then
+            gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Only $DAYS days are queued. The daily job may be failing, for example because the Claude API credit has run out: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          fi

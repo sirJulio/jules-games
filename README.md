@@ -134,8 +134,16 @@ Without the secrets the Action still builds everything and offers the finished s
 
 ## Maintain Word Groups
 
-The whole game lives in `public/word-groups/`. It is static HTML, CSS, JavaScript and JSON. No model, scheduled service, database, or paid API runs it. Use an ordinary static web server to serve `public/` for local testing (for example `python3 -m http.server 8000 --directory public`, then open `http://localhost:8000/word-groups/`).
+The game itself lives in `public/word-groups/`: static HTML, CSS, JavaScript and JSON, with no database. Use an ordinary static web server to serve `public/` for local testing (for example `python3 -m http.server 8000 --directory public`, then open `http://localhost:8000/word-groups/`).
 
-To add a puzzle, append a new record to `public/word-groups/puzzles.json`, copying the structure of an existing record. Use a unique Melbourne calendar date (`YYYY-MM-DD`). Write four distinct category titles and exactly four unique words per category. Playtest the shuffled set, checking for a competing group of four that could also be right. Then run `node --test tests/word-groups.test.mjs` and commit the file with the approved additions. The existing Games deployment publishes it.
+New puzzles are written automatically. `.github/workflows/word-groups.yml` runs once a day. When 10 or fewer days are queued, or the archive has a gap, it tops up `public/word-groups/puzzles.json` to 14 days ahead (then fills the gaps), using the Claude API through `scripts/word-groups/generate.mjs`. Nobody approves the puzzles, so each one must first pass every check:
 
-A person or a local model can draft candidates. Only put puzzles you'd happily publish in this JSON; static files can be read before the date by anyone who inspects the source. Dates control what is shown in the game, not what someone can find in the files. To keep a weekday or week queued, add the approved records ahead of time. On a day without a queued puzzle, the latest available puzzle and archive stay playable. Don't revise an already released puzzle in place unless fixing an error; saves are tied to the date.
+1. `scripts/word-groups/checks.mjs` rejects wrong shapes, repeated words, words given away by a title, recently used titles, repeated groups and too many recent words.
+2. Three separate solvers get the 16 shuffled words without the answer. If any of them finds a different grouping, the puzzle is dropped.
+3. A final check looks for a second valid solution, wrong facts, weak links and anything not family-friendly.
+
+Accepted puzzles are committed to `main` and deployed. Each run stops at the limits in `LIMITS` (7 puzzles, 16 drafts, about US$4). A failed run is retried by the next day's run, and an issue is opened only when fewer than 7 days are queued. It needs the repository secret `ANTHROPIC_API_KEY`. To pause it, disable the "Word Groups puzzles" workflow in the Actions tab. A pull request that changes the writer prints three sample puzzles and saves nothing.
+
+To add a puzzle by hand, append a record to `public/word-groups/puzzles.json`, copying the structure of an existing one, with a unique Melbourne calendar date (`YYYY-MM-DD`). Playtest the shuffled set, checking for a competing group of four that could also be right. Then run `node --test tests/word-groups.test.mjs tests/word-groups-writer.test.mjs` and commit.
+
+Static files can be read before the date by anyone who inspects the source. Dates control what is shown in the game, not what someone can find in the files. On a day without a queued puzzle, the latest available puzzle and archive stay playable. Don't revise an already released puzzle in place unless fixing an error; saves are tied to the date.
