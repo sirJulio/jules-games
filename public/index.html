@@ -45,6 +45,14 @@ a.tile:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tile.soon .art{background:transparent;display:grid;place-items:center;min-height:120px;color:var(--muted);font-family:var(--display);font-size:1.1rem}
 footer{color:var(--muted);font-size:.85rem}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
+/* Heaps Dodgy Can't: the share price scrolls past while the dot rides it (same length loop, so they stay in step) */
+.dodgy-run{animation:dodgy-run 16s linear infinite}
+.dodgy-dot{animation:dodgy-dot 16s linear infinite;transform:translateY(56px)}
+.dodgy-tape{animation:dodgy-tape 16s linear infinite}
+@keyframes dodgy-run{to{transform:translateX(-320px)}}
+@keyframes dodgy-dot{0%{transform:translateY(56px)}6.25%{transform:translateY(48px)}12.5%{transform:translateY(72px)}18.75%{transform:translateY(62px)}25%{transform:translateY(80px)}31.25%{transform:translateY(66px)}37.5%{transform:translateY(70px)}43.75%{transform:translateY(58px)}50%{transform:translateY(48px)}56.25%{transform:translateY(54px)}62.5%{transform:translateY(36px)}68.75%{transform:translateY(42px)}75%{transform:translateY(26px)}81.25%{transform:translateY(34px)}87.5%{transform:translateY(20px)}93.75%{transform:translateY(30px)}100%{transform:translateY(56px)}}
+@keyframes dodgy-tape{to{transform:translateX(-420px)}}
+@media (prefers-reduced-motion:reduce){.dodgy-run,.dodgy-dot,.dodgy-tape{animation:none}}
 /* Shared jdunne.au breadcrumb bar (same on every jdunne.au site). Here it sits inside the page column. */
 .jd-crumbs{position:relative;z-index:20;margin:0;border-bottom:1px solid var(--jd-line,rgba(127,127,127,.35));background:var(--jd-ground,transparent);color:var(--jd-ink,inherit);font:500 15px/1.4 var(--jd-font,inherit);letter-spacing:0;text-transform:none}.jd-crumbs .jd-wrap{box-sizing:border-box;max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;padding:12px max(24px,env(safe-area-inset-left))}.jd-crumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 6px}.jd-crumbs li{margin:0;padding:0}.jd-crumbs li+li::before{content:"\203A";margin-right:6px;opacity:.6}.jd-crumbs a{color:inherit;text-decoration:none}.jd-crumbs a:hover,.jd-crumbs a:focus-visible{text-decoration:underline}.jd-crumbs [aria-current=page]{opacity:.72}.jd-crumbs .jd-private-link{color:var(--jd-ochre,inherit)}
 .wrap > .jd-crumbs{margin:-8px 0 0}.wrap > .jd-crumbs .jd-wrap{padding:0 0 10px;max-width:none}
@@ -315,6 +323,26 @@ footer{color:var(--muted);font-size:.85rem}
         <h2>Daily Crossword</h2>
         <p>A new quick crossword every day at midnight Perth time, the same for everyone. Aussie spelling, original clues.</p>
         <div class="tags"><span class="tag">1 player</span><span class="tag">Daily puzzle</span><span class="tag">Scoreboard</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="/heaps-dodgy-cant/">
+      <div class="art" aria-hidden="true" style="background:#1b273b">
+        <svg viewBox="0 0 240 120">
+          <rect width="240" height="120" rx="4" fill="#24324a"/>
+          <path d="M0 20H240M0 60H240M0 80H240M40 0V100M80 0V100M120 0V100M160 0V100M200 0V100" stroke="#fff" stroke-opacity=".07"/>
+          <line x1="0" x2="240" y1="40" y2="40" stroke="#ffc62b" stroke-dasharray="5 4" stroke-width="1.5"/>
+          <clipPath id="dodgyclip"><rect width="180" height="100"/></clipPath>
+          <g clip-path="url(#dodgyclip)"><g class="dodgy-run"><path d="M0,100 L0,58 L20,48 L40,54 L60,36 L80,42 L100,26 L120,34 L140,20 L160,30 L180,56 L200,48 L220,72 L240,62 L260,80 L280,66 L300,70 L320,58 L340,48 L360,54 L380,36 L400,42 L420,26 L440,34 L460,20 L480,30 L500,56 L520,48 L540,72 L560,62 L580,80 L600,66 L620,70 L640,58 L640,100z" fill="#fff" fill-opacity=".09"/><polyline points="0,58 20,48 40,54 60,36 80,42 100,26 120,34 140,20 160,30 180,56 200,48 220,72 240,62 260,80 280,66 300,70 320,58 340,48 360,54 380,36 400,42 420,26 440,34 460,20 480,30 500,56 520,48 540,72 560,62 580,80 600,66 620,70 640,58" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>
+          <g class="dodgy-dot"><circle cx="180" r="9" fill="#fff" fill-opacity=".25"/><circle cx="180" r="5" fill="#fff"/></g>
+          <rect y="100" width="240" height="20" fill="#121c2c"/>
+          <g class="dodgy-tape" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="600" fill="#e7ece8"><text x="8" y="113">ETHICS <tspan fill="#ff7ba4">▼4</tspan></text><text x="92" y="113">YACHTS <tspan fill="#4fd39a">▲9</tspan></text><text x="176" y="113">INTERNS <tspan fill="#ff7ba4">▼2</tspan></text><text x="260" y="113">BISCUITS <tspan fill="#ff7ba4">▼1</tspan></text><text x="344" y="113">SPIN <tspan fill="#4fd39a">▲7</tspan></text><text x="428" y="113">ETHICS <tspan fill="#ff7ba4">▼4</tspan></text><text x="512" y="113">YACHTS <tspan fill="#4fd39a">▲9</tspan></text><text x="596" y="113">INTERNS <tspan fill="#ff7ba4">▼2</tspan></text><text x="680" y="113">BISCUITS <tspan fill="#ff7ba4">▼1</tspan></text><text x="764" y="113">SPIN <tspan fill="#4fd39a">▲7</tspan></text></g>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Heaps Dodgy Can't</h2>
+        <p>You're all on the board. Some of you can do the right thing. Some of you can't, and they won't say so.</p>
+        <div class="tags"><span class="tag">1–10 players</span><span class="tag">Online</span><span class="tag">Bots fill seats</span></div>
       </div>
     </a>
 

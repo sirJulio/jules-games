@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Heaps Dodgy Can't · Games</title>
+<link rel="icon" href="/icons/heaps-dodgy-cant.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/heaps-dodgy-cant-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/heaps-dodgy-cant-180.png">
+<meta name="description" content="A boardroom game of secret roles for 5 to 10 seats, filled by friends and bots. Some of you can. Some of you can't.">
+<meta name="theme-color" content="#24324a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;62..125,800&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <a href="./" aria-current="page">Heaps Dodgy Can't</a></nav>
+  <button type="button" class="round" id="rulesBtn" aria-label="How to play">?</button>
+  <span id="playerChip"></span>
+</header>
+
+<main id="app"></main>
+<div id="toast" role="alert" hidden></div>
+
+<dialog id="rules" aria-labelledby="rulesT">
+  <h2 id="rulesT">How to play</h2>
+  <p>You're all on the board of a powerful company. The <b>cans</b> want it to do some good. The <b>can'ts</b> are only in it for themselves, and they'll say they're cans.</p>
+  <h3>Each meeting</h3>
+  <ol>
+    <li><b>The chair picks two movers.</b> Everyone votes on them. A failed vote passes the chair along, and a second one in a row costs $1.</li>
+    <li><b>Each mover gets two secret policies</b> and sends one up to the chair.</li>
+    <li><b>The chair passes one</b> and bins the other. Only the one that passed is shown.</li>
+    <li><b>All three say what they saw.</b> They're allowed to lie.</li>
+    <li><b>The chair can spend</b> if shares are at $3 or more.</li>
+  </ol>
+  <h3>The share price</h3>
+  <p>Good policies cost $1 or $2. Dodgy ones make $1 or $2. At $0 the company is taken over and the can'ts win, so sometimes even a can has to do something dodgy.</p>
+  <h3>What the chair can buy</h3>
+  <ul>
+    <li><b>Audit, $1.</b> Secretly check if someone is a can or a can't. The heaps dodgy can't has cooked the books, so they show up as a can.</li>
+    <li><b>Press leak, $1.</b> Everyone sees the two policies one of the movers was dealt.</li>
+    <li><b>Forced resignation, $2.</b> The board votes to sack someone. Sacked people can only hold up a sign. Careful: sack a can and the next dodgy policy passes by itself.</li>
+  </ul>
+  <h3>Winning</h3>
+  <p><b>Cans</b> win with six good policies, or by sacking the heaps dodgy can't.</p>
+  <p><b>Can'ts</b> win if the price hits $0.</p>
+  <p><b>Becoming X.</b> Once three dodgy policies have passed, the heaps dodgy can't can rename the company "X", land the fat government contracts and win on the spot. They have to be in the chair, with shares at or above the "too big to fail" line. Nobody else can do it.</p>
+  <p><b>Five dodgy policies</b> call an emergency AGM. The cans get one last chance to name the heaps dodgy can't. Miss, and it's X for everyone.</p>
+  <h3>Who knows what</h3>
+  <p>The dodgy can'ts know each other and know the heaps dodgy can't. The heaps dodgy can't has no idea who's helping.</p>
+  <form method="dialog"><button class="btn go">Got it</button></form>
+</dialog>
+
+<dialog id="talk" aria-labelledby="talkT"><h2 id="talkT">Approved phrases</h2><div id="talkBody"></div><form method="dialog"><button class="btn">Close</button></form></dialog>
+
+<script src="/shared/player.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

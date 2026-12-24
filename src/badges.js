@@ -2,7 +2,7 @@
 // (up to three to show beside a player's name). Both are created on first use. What exists is in public/shared/badge-list.mjs.
 //
 // POST /api/badges       {player,earned:[ids]} → stores what the page says was earned, adds whatever the saved scores prove,
-//                        and returns {badges:{id:time},pins:[ids],fresh:[ids new just now],hidden:[groups not on this site]}
+//                        and returns {badges:{id:time},pins:[ids],fresh:[ids new just now]}
 // POST /api/badges/pins  {player,pins:[ids]}   → which earned badges show beside the name
 //
 // Solo games run in the browser, so those badges are taken on trust, like the scoreboards. "server" badges are refused here
@@ -34,8 +34,8 @@ export async function badgesRoute(req, env, url) {
   await setup(env.DB);
   if (url.pathname === "/api/badges") {
     const claimed = (Array.isArray(b.earned) ? b.earned : []).filter((id) => BADGES.get(id)?.by === "game");
-    const hidden = hiddenGroups(env), fresh = await store(env.DB, player, [...claimed, ...(await proven(env.DB, player))], hidden);
-    return json({ ...(await mine(env.DB, player)), fresh, hidden });
+    const fresh = await store(env.DB, player, [...claimed, ...(await proven(env.DB, player))]);
+    return json({ ...(await mine(env.DB, player)), fresh });
   }
   if (url.pathname === "/api/badges/pins") {
     const have = (await mine(env.DB, player)).badges;
@@ -46,14 +46,11 @@ export async function badgesRoute(req, env, url) {
   return null;
 }
 
-// Heaps Dodgy Can't counts only where the game itself is on the site
-export const hiddenGroups = (env) => (env.BOARDROOMS ? [] : ["dodgy"]);
-
 // For games the server runs: give a player badges, and get back the ones that were new
 export async function award(env, player, ids) {
   if (!env.DB || !ID.test(player || "") || !ids.length) return [];
   await setup(env.DB);
-  return store(env.DB, player, ids.filter((id) => BADGES.has(id)), hiddenGroups(env));
+  return store(env.DB, player, ids.filter((id) => BADGES.has(id)));
 }
 
 async function add(db, player, ids) {
@@ -62,10 +59,10 @@ async function add(db, player, ids) {
     .bind(player, Date.now(), JSON.stringify([...new Set(ids)])).all();
   return results.map((r) => r.badge);
 }
-async function store(db, player, ids, hidden) {
+async function store(db, player, ids) {
   const fresh = await add(db, player, ids);
   const have = new Set(Object.keys((await mine(db, player)).badges));
-  return [...fresh, ...(await add(db, player, siteBadges(have, hidden).filter((id) => !have.has(id))))];
+  return [...fresh, ...(await add(db, player, siteBadges(have).filter((id) => !have.has(id))))];
 }
 async function mine(db, player) {
   const [a, p] = await db.batch([

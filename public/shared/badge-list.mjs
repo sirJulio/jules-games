@@ -80,9 +80,9 @@ export function run(days, end) {
   return n;
 }
 
-// Site badges that depend on the others. hidden = groups this site doesn't have yet.
-export function siteBadges(have, hidden = []) {
-  const out = [], games = GROUPS.filter((x) => x.id !== "site" && !hidden.includes(x.id));
+// Site badges that depend on the others
+export function siteBadges(have) {
+  const out = [], games = GROUPS.filter((x) => x.id !== "site");
   const started = games.filter((x) => x.badges.some((y) => have.has(y.id))).length;
   if (started >= 3) out.push("all-look");
   if (started === games.length) out.push("all-round");

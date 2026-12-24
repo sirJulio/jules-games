@@ -16,9 +16,12 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `public/mahjong/index.html` — Mahjong Solitaire with 48- or 144-tile deals, hints and undo. The game in progress is saved on the device.
 - `public/crossword/index.html` — the Daily Crossword (games.jdunne.au/crossword). One 11x11 quick crossword a day, the same for everyone, changing at midnight Perth time
 - `src/crossword.js` and `src/crossword-puzzles.js` — serves the day's puzzle (never a future one) and its scoreboard; the puzzle bank is built by `scripts/crossword/`
+- `public/heaps-dodgy-cant/` — Heaps Dodgy Can't (games.jdunne.au/heaps-dodgy-cant), a hidden-role boardroom game for 5 to 10 seats, filled by people and bots
+- `src/dodgy/` — its server side: `engine.js` (the rules), `bots.js`, `words.js` (policies, table talk, signs, headlines) and `room.js` (the `BoardRoom` Durable Object)
 - `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
+- `src/badges.js` — achievement badges (see **Badges** below)
 - `src/players.js` — players: names kept with a PIN, and moving scores to a player
 - `wrangler.toml` — Cloudflare settings
 
@@ -77,6 +80,22 @@ The Daily Crossword uses it too.
 
 Kris Kringle keeps its own PINs: each event's organiser lists the people, and each person's PIN only opens that event.
 
+## Badges
+
+Achievement badges for every game, kept in D1 (tables `badges` and `badge_pins`, created on first use). `public/shared/player.js` loads them on every page with the sign-in button; **My badges** in that button's menu opens the shelf.
+
+- `public/shared/badge-list.mjs`: every badge, and the rules for what a finished game earns. `badge-art.mjs` holds the drawings.
+- `public/shared/badges.mjs`: the shelf, the "New badge" pop-up, and sending badges to the server.
+- `src/badges.js`: storage, badges that saved scores already prove, and pinned badges on scoreboards.
+- `src/dodgy/badges.js`: Heaps Dodgy Can't, worked out on the server when a game ends.
+
+A new game needs a group in `badge-list.mjs`, a drawing per badge, a rule, and one call when a game ends: `JGBadges.finish("chess", { won: true })`. A new game also means All-Rounder and Clean Sweep need it, for anyone who hasn't earned them yet.
+
+```
+POST /api/badges       {player,earned:[ids]}   what this player has, after adding anything new
+POST /api/badges/pins  {player,pins:[ids]}     up to three to show beside the name
+```
+
 ## Game history
 
 Finished games (with every roll and move) are saved per room. To see them:
@@ -108,6 +127,12 @@ Finished solves without reveals go on that day's scoreboard (D1 table `crossword
 https://games.jdunne.au/api/crossword/puzzle?date=2026-12-08
 https://games.jdunne.au/api/crossword/scores?date=2026-12-08
 ```
+
+## Heaps Dodgy Can't
+
+Each four-letter room is a `BoardRoom` Durable Object that holds the whole game. Phones are only ever sent what their own seat is allowed to know (`view()` in `src/dodgy/engine.js`), and bots decide from that same view. Bots cover for anyone who drops out for 25 seconds. Rooms delete themselves a day or two after everyone leaves.
+
+Add or change policies, table-talk lines, signs and headlines in `src/dodgy/words.js`. Starting share prices, costs, the "too big to fail" prices (`X_LINE`, `X_AFTER`) and the mix of policies (`DECK`) are at the top of `engine.js`. Then run `node --test tests/dodgy.test.mjs`.
 
 ## Run locally
 

@@ -1400,7 +1400,7 @@ function maybeChime(){
   chimeKey=key;chimeReady=true;
 }
 // ---------- Winner's celebration: a confetti burst, then a few fireworks, drawn on a canvas over the page ----------
-let celebrated=null,celebrateReady=false;setTimeout(()=>{celebrateReady=true},1500); // not for a game already over when the page opened
+let celebrated=null,badgeGame=null,celebrateReady=false;setTimeout(()=>{celebrateReady=true},1500); // not for a game already over when the page opened
 function celebrate(){
   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const cv=document.createElement("canvas"),dpr=Math.min(2,devicePixelRatio||1);

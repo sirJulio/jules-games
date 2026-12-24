@@ -24,10 +24,10 @@ const T = {
 const t = (k, ...a) => { const v = T[k][da() ? 1 : 0]; return typeof v === "function" ? v(...a) : v; };
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// ---------- What this device knows, per player: {have:{id:time}, unsent:[ids], marks:{key:[values]}, pins:[ids], hidden:[groups], synced}
+// ---------- What this device knows, per player: {have:{id:time}, unsent:[ids], marks:{key:[values]}, pins:[ids], synced}
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 let all = load();
-const blank = () => ({ have: {}, unsent: [], marks: {}, pins: [], hidden: ["dodgy"], synced: 0 });
+const blank = () => ({ have: {}, unsent: [], marks: {}, pins: [], synced: 0 });
 const me = (id = P.id()) => (all[id] = Object.assign(blank(), all[id]));
 function save() {
   const ids = Object.keys(all), keep = P.id();
@@ -91,7 +91,7 @@ async function send() {
   const m = me(id), first = !m.synced, news = d.fresh.filter((x) => !m.have[x] && BADGES.has(x));
   m.unsent = m.unsent.filter((x) => !sent.includes(x));
   m.have = { ...Object.fromEntries(m.unsent.map((x) => [x, m.have[x]])), ...d.badges };
-  m.pins = d.pins; m.hidden = d.hidden; m.synced = Date.now();
+  m.pins = d.pins; m.synced = Date.now();
   save();
   if (id === P.id()) { if (news.length) toast(news, first); if (dlg) draw(); }
   return true;
@@ -166,13 +166,13 @@ function open() {
   draw(); dlg.showModal(); sync();
 }
 function draw() {
-  const m = me(), q = (s) => dlg.querySelector(s), groups = GROUPS.filter((g) => !m.hidden.includes(g.id)), total = groups.reduce((n, g) => n + g.badges.length, 0);
+  const m = me(), q = (s) => dlg.querySelector(s), total = BADGES.size;
   const focus = root.activeElement?.dataset?.id;
-  const got = groups.reduce((n, g) => n + g.badges.filter((b) => m.have[b.id]).length, 0), name = P.name();
+  const got = [...BADGES.keys()].filter((id) => m.have[id]).length, name = P.name();
   q("#t").textContent = name ? `${name}${/s$/i.test(name) && da() ? "'" : da() ? "s" : "'s"} ${t("title")}` : t("mine");
   q("#n").textContent = t("count", got, total);
   q(".pins").innerHTML = m.pins.map((id) => BADGES.get(id)).filter(Boolean).map((b) => badgeSvg(b, b.colour)).join("");
-  q(".shelf").innerHTML = groups.map((g) => `<h3>${esc(g.name)}<span>${g.badges.filter((b) => m.have[b.id]).length} / ${g.badges.length}</span></h3><div class="grid">${g.badges.map((b) =>
+  q(".shelf").innerHTML = GROUPS.map((g) => `<h3>${esc(g.name)}<span>${g.badges.filter((b) => m.have[b.id]).length} / ${g.badges.length}</span></h3><div class="grid">${g.badges.map((b) =>
     `<button type="button" class="b ${m.have[b.id] ? "" : "no"}" data-id="${b.id}" aria-pressed="${cur === b.id}" aria-label="${esc(b.name)}, ${m.have[b.id] ? t("on") : t("not")}">${badgeSvg(b, g.colour)}</button>`).join("")}</div>`).join("");
   for (const x of dlg.querySelectorAll(".b")) x.onclick = () => { cur = x.dataset.id; const top = q(".shelf").scrollTop; draw(); q(".shelf").scrollTop = top; };
   if (focus) q(`[data-id="${focus}"]`)?.focus({ preventScroll: true });
