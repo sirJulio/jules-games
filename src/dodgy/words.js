@@ -1,6 +1,6 @@
 // Every word the server deals out: policies, table-talk lines, placards, bot names, company names.
 
-// [text, change to the share price]. Each game deals 9 good (3 of them pricey) and 11 dodgy (4 of them lucrative).
+// [text, change to the share price]. Each game deals 9 good (3 of them pricey) and 13 dodgy (4 of them lucrative).
 export const GOOD = [
   ["Pay the interns. With money.", -1],
   ["Give everyone a paid day to volunteer", -1],

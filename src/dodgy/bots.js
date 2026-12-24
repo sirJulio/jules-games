@@ -1,7 +1,7 @@
 // Bot board members. A bot is handed view(g, seat), the same thing a person's phone gets, so it can't peek.
 // It weighs up every possible set of can'ts against what's been claimed, passed, leaked and audited.
 import { LINES } from "./words.js";
-import { MIN_TO_SPEND, COST, WIN, blocked } from "./engine.js";
+import { MIN_TO_SPEND, WIN, LIMIT, blocked } from "./engine.js";
 
 const combos = (list, k) => k === 0 ? [[]] : list.flatMap((x, i) => combos(list.slice(i + 1), k - 1).map((c) => [x, ...c]));
 const cache = {};
@@ -99,7 +99,7 @@ export function decide(v, rnd = Math.random) {
   const cantPick = (cards, chair) => {
     const g = cards.filter(good), d = cards.filter((c) => !good(c)), dear = g.length && best(g, (c) => -c.d);
     if (dear && !last && v.price + dear.d <= 0 && (chair || rnd() < 0.5)) return dear;
-    const nerve = last || v.bad === WIN - 1 ? 0.97 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
+    const nerve = last || v.bad === LIMIT - 1 ? 0.97 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
     if (d.length && (!g.length || rnd() < nerve)) return best(d, (c) => c.d);
     return dear;
   };

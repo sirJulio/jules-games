@@ -97,7 +97,7 @@ function table(m, g) {
   app.innerHTML = `<div class="table"><div class="left">
     <div class="sign"><h1>${esc(over && g.result.x ? "X" : g.company)}</h1>${me && !over ? `<button class="rolebtn" data-k="role" aria-expanded="${showRole}">${showRole ? ROLE[me.role] + (me.role === "heaps" ? " can't" : "") + ". Hide" : "Show my role"}</button>` : ""}</div>
     <div class="ticker"><div class="price">$${g.price}<small>share price</small></div>${chart(g)}</div>
-    <div class="tracks">${pips(g.good, "g", "Good policies", "✓")}${pips(g.bad, "d", "Dodgy policies", "✗")}</div>
+    <div class="tracks">${pips(g.good, g.win, "g", "Good policies", "✓")}${pips(g.bad, g.limit, "d", "Dodgy policies", "✗")}</div>
     <div class="seats" style="--cols:${wide}">${g.seats.map((s, i) => seat(g, s, i, sel)).join("")}</div>
     ${g.seats.some((s) => s.out) ? `<div class="protest" aria-label="Protesting outside">${g.seats.map((s, i) => s.out ? `<div class="protester"><div class="placard">${esc(sign(m, s.placard))}</div><div class="stick"></div>${nm(g, i)}, outside</div>` : "").join("")}</div>` : ""}
     <div class="heard" aria-live="polite">${last && !over ? said(g, last) : ""}</div>
@@ -114,7 +114,7 @@ function minutes(g) {
   }
   return out;
 }
-const pips = (n, k, label, mark) => `<div class="track"><span>${label}: ${n} of 5</span><div class="pips ${k}" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < n ? "on" : ""}">${i < n ? mark : ""}</i>`).join("")}</div></div>`;
+const pips = (n, max, k, label, mark) => `<div class="track"><span>${label}: ${n} of ${max}</span><div class="pips ${k}" style="--n:${max}" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? "on" : ""}">${i < n ? mark : ""}</i>`).join("")}</div></div>`;
 
 function chart(g) {
   const W = innerWidth >= 860 ? 540 : Math.max(180, Math.min(620, innerWidth - 150)), H = 62, max = Math.max(g.line + 1, ...g.prices), pts = g.prices.slice(-16), E = W - 74, x = (i) => 4 + i * ((E - 12) / Math.max(7, pts.length - 1)), y = (v) => H - 5 - (v / max) * (H - 14);
@@ -166,7 +166,7 @@ function stage(m, g) {
       const mates = g.seats.map((s, i) => [s, i]).filter(([s, i]) => i !== g.me && s.role);
       const others = g.cants - 1;
       const text = {
-        can: `<h2 class="goodtext">You're a can.</h2><p>Pass five good policies, or get the heaps dodgy can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p>`,
+        can: `<h2 class="goodtext">You're a can.</h2><p>Pass six good policies, or get the heaps dodgy can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p>`,
         cant: `<h2 class="dodgytext">You're a dodgy can't.</h2><p>Pretend to be a can. Your people: ${mates.map(([s, i]) => `<b>${nm(g, i)}</b>${s.role === "heaps" ? " (the heaps dodgy can't, who doesn't know you're helping)" : ""}`).join(", ")}.</p>`,
         heaps: `<h2 class="dodgytext">You're the heaps dodgy can't.</h2><p>Don't get caught. ${others === 1 ? "One dodgy can't is" : others + " dodgy can'ts are"} on your side and know who you are, but you don't know them. An audit will show you as a can.</p>`,
       }[me.role];

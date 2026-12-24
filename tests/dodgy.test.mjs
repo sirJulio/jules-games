@@ -25,7 +25,7 @@ test("bots finish legal games at every board size", () => {
   for (let n = 5; n <= 10; n++) for (let k = 0; k < 12; k++) {
     const g = play(n, n * 1000 + k, (g) => {
       const inHands = g.phase === "movers" ? g.cur.movers.reduce((x, i) => x + (g.cur.sent[i] ? 1 : 2), 0) : g.phase === "chair" ? 2 : 0;
-      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 20, "a policy went missing in " + g.phase);
+      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 22, "a policy went missing in " + g.phase);
       assert.ok(g.price > 0);
     });
     assert.ok(g.result.side === "cans" || g.result.side === "cants");
@@ -75,8 +75,8 @@ test("sacked people can only hold up signs", () => {
   assert.throws(() => E.act(g, 1, { do: "placard", sign: "mug" }));
 });
 
-test("the fifth good policy wins even at $0, and any earlier $0 loses", () => {
-  for (const [good, side] of [[4, "cans"], [3, "cants"]]) {
+test("the winning good policy wins even at $0, and any earlier $0 loses", () => {
+  for (const [good, side] of [[E.WIN - 1, "cans"], [E.WIN - 2, "cants"]]) {
     const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.good = good; g.price = 1;
     const c = { text: "x", d: -1 }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, card: c }, { from: 2, card: { text: "y", d: 1 } }] };
     E.act(g, 0, { do: "pass", card: 0 }); assert.equal(g.result.side, side);
@@ -95,6 +95,6 @@ test("chatter is always allowed", () => {
 
 test("there are enough policies, and words are unique", () => {
   assert.ok(GOOD.filter((p) => p[1] === -1).length >= 6 && GOOD.filter((p) => p[1] === -2).length >= 3);
-  assert.ok(DODGY.filter((p) => p[1] === 1).length >= 7 && DODGY.filter((p) => p[1] === 2).length >= 4);
+  assert.ok(DODGY.filter((p) => p[1] === 1).length >= 9 && DODGY.filter((p) => p[1] === 2).length >= 4);
   for (const l of [LINES, PLACARDS]) assert.equal(new Set(l.map((x) => x.id)).size, l.length);
 });
