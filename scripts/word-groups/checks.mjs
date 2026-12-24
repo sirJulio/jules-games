@@ -12,7 +12,7 @@ const titleKey = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const tokens = t => t.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
 const wordsOf = p => p.groups.flatMap(g => g.words);
 
-// Tidy a model's reply into the shape stored in puzzles.json.
+// Tidy a draft into the shape stored in puzzles.json.
 export function toPuzzle(date, groups) {
   const text = v => String(v ?? '').trim().replace(/\s+/g, ' ');
   return { date, groups: (groups ?? []).map(g => ({ title: text(g?.title), words: (g?.words ?? []).map(w => text(w).toUpperCase()) })) };
@@ -47,20 +47,4 @@ export function sameGrouping(puzzle, groups) {
   const key = ws => (ws ?? []).map(w => String(w).trim().toUpperCase()).sort().join('|');
   const a = puzzle.groups.map(g => key(g.words)).sort(), b = (groups ?? []).map(g => key(g?.words)).sort();
   return a.length === b.length && a.every((k, i) => k === b[i]);
-}
-
-// How many days in a row, starting today, already have a puzzle.
-export function queuedDays(bank, today) {
-  const dates = new Set(bank.map(p => p.date));
-  let n = 0;
-  while (dates.has(addDays(today, n))) n++;
-  return n;
-}
-
-// Days still needing a puzzle: today onwards first, then any gaps in the archive, newest first.
-export function missingDates(bank, today, target) {
-  const dates = new Set(bank.map(p => p.date)), first = bank.map(p => p.date).sort()[0] ?? today, out = [];
-  for (let n = 0; n < target; n++) if (!dates.has(addDays(today, n))) out.push(addDays(today, n));
-  for (let d = addDays(today, -1); d >= first; d = addDays(d, -1)) if (!dates.has(d)) out.push(d);
-  return out;
 }
