@@ -183,7 +183,7 @@ $("hint").textContent = touchy
   ? "Tap to dig. Long-press, or switch on Flag, to mark a mine. Tap a number to clear around it."
   : "Click to dig. Right-click to flag. Click a number to clear around it once its mines are flagged.";
 
-let lv, W, H, M, rotated, cells, state, opened, flags, startT, tick, flagMode = false;
+let lv, W, H, M, rotated, cells, state, opened, flags, everFlagged, startT, tick, flagMode = false;
 // state: "ready" (no mines yet), "play", "won", "lost"
 
 function newGame(level) {
@@ -196,7 +196,7 @@ function newGame(level) {
   rotated = L.w > L.h && r.height > r.width * 1.15;
   W = rotated ? L.h : L.w; H = rotated ? L.w : L.h; M = L.m;
   cells = Array.from({ length: W * H }, () => ({ mine: false, n: 0, open: false, flag: false }));
-  state = "ready"; opened = 0; flags = 0;
+  state = "ready"; opened = 0; flags = 0; everFlagged = false;
   clearInterval(tick); tick = null; startT = 0;
   $("time").textContent = "0";
   $("msg").hidden = true;
@@ -300,7 +300,7 @@ function toggleFlag(i) {
   if (state === "won" || state === "lost") return;
   const c = cells[i];
   if (c.open) return;
-  c.flag = !c.flag; flags += c.flag ? 1 : -1;
+  c.flag = !c.flag; if (c.flag) everFlagged = true; flags += c.flag ? 1 : -1;
   paint(i); updateLeft();
   if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
 }
@@ -317,6 +317,7 @@ function lose(i) {
   });
   el(i).classList.add("boom");
   show("Boom", "That one was a mine. Have another go?");
+  JGBadges.finish("minesweeper", { won: false });
 }
 
 function checkWin() {
@@ -332,6 +333,7 @@ function checkWin() {
   if (!prev || secs < prev) { best[lv] = secs; store.set("ms:best", best); text += prev ? ` New best (was ${fmt(prev)}).` : " That's your best so far."; }
   else text += ` Your best is ${fmt(prev)}.`;
   show("Cleared!", text);
+  JGBadges.finish("minesweeper", { won: true, level: lv, secs, flagged: everFlagged });
   offerScore(secs);
 }
 
@@ -399,7 +401,7 @@ async function loadBoard(board) {
     if (board !== sbTab) return;
     if (!d.top.length) $("sbBody").innerHTML = "<p>No times here yet. Clear a field to be the first!</p>";
     else {
-      const row = r => `<tr class="${r.me ? "me" : ""}"><td class="rank">${r.rank}</td><td>${esc(r.name)}</td><td class="num">${fmt(r.secs)}</td></tr>`;
+      const row = r => `<tr class="${r.me ? "me" : ""}"><td class="rank">${r.rank}</td><td>${esc(r.name)}${JGBadges.pins(r.pins)}</td><td class="num">${fmt(r.secs)}</td></tr>`;
       $("sbBody").innerHTML = `<table class="sb"><thead><tr><th>#</th><th>Name</th><th class="num">Time</th></tr></thead><tbody>` +
         d.top.map(row).join("") + (d.mine ? `<tr class="gap"><td colspan="3">⋯</td></tr>${row(d.mine)}` : "") + "</tbody></table>";
       $("sbBody").querySelector("tr.me")?.scrollIntoView({ block: "nearest" });

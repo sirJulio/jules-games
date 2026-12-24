@@ -187,10 +187,16 @@ function choose(id){
   if(picked===id){picked=null;draw('Selection cleared.',id);return}
   const first=free.find(t=>t.id===picked);
   if(first&&faces[first.face].key===faces[t.face].key){
-    game.history.push([picked,id]);picked=null;save();draw('Pair cleared.',id);return;
+    game.history.push([picked,id]);picked=null;save();draw('Pair cleared.',id);cleared();return;
   }
   picked=id;
   draw(first?'Not a match. '+faces[t.face].label+' selected.':faces[t.face].label+' selected.',id);
+}
+// Once per deal: an undo after the last pair doesn't make it count twice
+function cleared(){
+  if(left().length||game.counted)return;
+  game.counted=Date.now();save();
+  JGBadges.finish('mahjong',{won:true,mode:game.mode,helped:!!game.helped,board:game.counted});
 }
 function change(mode){
   if(finishing)return;
@@ -207,11 +213,12 @@ byId('hint').addEventListener('click',()=>{
   const pair=pairs.find(p=>p.includes(picked))||pairs[0];
   if(!pair.includes(picked))picked=null;
   highlighted=pair;
+  game.helped=true;save();
   draw('The two highlighted tiles are a match.');
 });
 byId('undo').addEventListener('click',()=>{
   if(finishing||!game.history.length)return;
-  game.history.pop();picked=null;highlighted=[];save();draw('Last pair restored.');
+  game.history.pop();game.helped=true;picked=null;highlighted=[];save();draw('Last pair restored.');
 });
 byId('finish').addEventListener('click',async()=>{
   if(finishing)return;
@@ -234,6 +241,7 @@ byId('finish').addEventListener('click',async()=>{
   draw();
   byId('status').textContent='Board cleared with Auto-finish. You can undo the last pair.';
   byId('undo').focus({preventScroll:true});
+  cleared();
 });
 game=restore();
 if(game)draw('Game restored.');else start(matchMedia('(max-width: 550px)').matches?'quick':'classic');

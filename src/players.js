@@ -75,6 +75,10 @@ export async function mergeScores(db, from, to) {
      "UPDATE OR IGNORE minesweeper_scores SET player=?2 WHERE player=?1", "DELETE FROM minesweeper_scores WHERE player=?1"],
     // SmukkeGammon's game list
     ["UPDATE games SET white_id=?2 WHERE white_id=?1", "UPDATE games SET black_id=?2 WHERE black_id=?1"],
+    // Badges (src/badges.js): keep the earlier date where both have one, and the pins already on "to"
+    ["UPDATE badges AS t SET at=MIN(t.at, f.at) FROM (SELECT badge, at FROM badges WHERE player=?1) AS f WHERE t.player=?2 AND t.badge=f.badge",
+     "UPDATE OR IGNORE badges SET player=?2 WHERE player=?1", "DELETE FROM badges WHERE player=?1"],
+    ["UPDATE OR IGNORE badge_pins SET player=?2 WHERE player=?1", "DELETE FROM badge_pins WHERE player=?1"],
   ];
   for (const sqls of steps) {
     // D1 wants exactly as many values as the statement uses

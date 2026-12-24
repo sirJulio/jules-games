@@ -1168,6 +1168,9 @@ function render(){
     const iLost=mode==="online"?was[l]===me:mode==="ai"?l==="w":false;
     if(celebrated!==gameKey&&celebrateReady){if(iWon)celebrate();else if(iLost)consoleLoser()}
     resultExtra(iWon?"winner":iLost?"loser":"observer",w);
+    // badges: once per finished game, for a player who had a seat (the win chances can take a moment to arrive)
+    if(iPlayed&&was.w!==was.b&&S.id&&badgeGame!==S.id&&celebrateReady){badgeGame=S.id;const n=S;
+      setTimeout(()=>JGBadges.finish("backgammon",{won:was[w]===me,bot:String(was[l]||"").startsWith("bot:"),kind:n.kind||"single",brink:S===n&&verdict(w)==="vBrink"}),1500)}
     celebrated=gameKey;
   }
   const seatTxt=c=>isBot(c)?botLabel(S.seats[c])+(botMine(c)?" ("+t("thisDevice")+")":""):S.seats[c]?(nameOf(S.seats[c])+(S.seats[c]===me&&!local?" ("+t("seatYou")+")":"")):t("seatOpen");
