@@ -25,9 +25,11 @@ function meetingScore(h, me, cant) {
   };
   const chairSays = honest(C) && C !== me && h.claims[C] && h.claims[C] !== "none" ? [...h.claims[C]].filter((x) => x === "g").length : null;
   const p = good(h.passed), sx = sentBy(a), sy = sentBy(b);
+  // a sender can tell whether the policy that passed was theirs
+  const src = h.mySent ? (h.mySent.text === h.passed.text ? me : me === a ? b : a) : null;
   let fits = false;
   for (const x of [true, false]) for (const y of [true, false])
-    if ((sx === null || sx === x) && (sy === null || sy === y) && (x === p || y === p) && (chairSays === null || chairSays === x + y)) fits = true;
+    if ((sx === null || sx === x) && (sy === null || sy === y) && (src === null ? x === p || y === p : (src === a ? x : y) === p) && (chairSays === null || chairSays === x + y)) fits = true;
   if (!fits) s -= 5;
   if (h.myOptions) for (const i of [a, b]) if (honest(i) && says(i) !== null && says(i) !== sentBy(i)) s -= 6;
   // sending or passing a dodgy one with a good one in hand is worse when the company wasn't broke
@@ -35,7 +37,7 @@ function meetingScore(h, me, cant) {
     const c = h.claims[i];
     if (i === me || !c) continue;
     if (c.endsWith("-g")) s += honest(i) ? 0 : -0.5;
-    else if (honest(i)) s -= c === "gd-d" ? (tight ? 0.15 : 1.3) : c === "dd-d" ? (tight ? 0.35 : 0.7) : 0.5;
+    else if (honest(i)) s -= c === "gd-d" ? (tight ? 0.5 : 1.3) : c === "dd-d" ? (tight ? 0.35 : 0.7) : 0.5;
   }
   if (C !== me && !p && h.claims[C] === "gd" && honest(C)) s -= tight ? 0.2 : 1.4;
   if (h.leak) {
@@ -93,22 +95,20 @@ export function decide(v, rnd = Math.random) {
   const heir = regular ? v.seats[after].role === "heaps" : role === "heaps" ? after === me : S.heaps[after] > 0.8 / v.n;
   const xSoon = heir && v.bad >= X_AFTER - 1;
 
-  // cans: good unless it sinks the company (sometimes they lose their nerve early); steer clear of "too big to fail"
-  const canPick = (cards) => {
-    const g = cards.filter(good), d = cards.filter((c) => !good(c));
-    const cheap = g.length && best(g, (c) => c.d), left = cheap && v.price + cheap.d;
-    if (cheap && (last || left > 1 || (left === 1 && (!d.length || rnd() > 0.15)))) return cheap;
-    if (d.length) { const ok = xSoon ? d.filter((c) => v.price + c.d < v.line) : d; return best(ok.length ? ok : d, (c) => (v.price <= 2 ? c.d : -c.d)); }
-    return cheap;
+  // Which of two policies to send or pass: weigh up what each would do to the company
+  const choose = (cards) => {
+    const score = cards.map((card) => {
+      const g = good(card), p = card.kind === "move" ? v.price + card.d : v.price, m = card.kind === "shake" ? Math.max(0, Math.min(v.moodMax, v.mood - card.d)) : v.mood;
+      const broke = p <= 0 && !(g && last), boycott = m === 0;
+      if (!bad) return (g ? 4 : 0) + (g && last ? 50 : 0) - (broke ? 40 : 0) - (p === 1 && !broke ? 1.5 : 0) - (boycott ? 3 : 0) + Math.min(p, 6) * 0.35 + Math.min(m, 3) * 0.3 - (xSoon && p >= v.line ? 6 : 0) - (!g && v.bad === LIMIT - 1 ? 2 : 0);
+      if (g && last) return -50;
+      return (broke ? 40 : 0) + (g ? 0 : 4) + (boycott ? 3 : 0) + (card.kind === "shake" ? 1.2 : 0) + (heir && !g && p >= v.line ? 1 : 0) + card.d * 0.2;
+    });
+    const top = score[0] >= score[1] ? 0 : 1, other = 1 - top;
+    // can'ts sometimes pass a good one to look clean
+    const bold = last || xSoon || v.bad === LIMIT - 1 || score[top] >= 40 ? 1 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
+    return bad && !good(cards[top]) && good(cards[other]) && rnd() > bold ? other : top;
   };
-  const cantPick = (cards, chair) => {
-    const g = cards.filter(good), d = cards.filter((c) => !good(c)), dear = g.length && best(g, (c) => -c.d);
-    if (dear && !last && v.price + dear.d <= 0 && (chair || rnd() < 0.5)) return dear;
-    const nerve = last || xSoon || v.bad === LIMIT - 1 ? 0.97 : v.price <= 3 ? 0.85 : regular ? 0.72 : 0.42;
-    if (d.length && (!g.length || rnd() < nerve)) return best(d, (c) => c.d);
-    return dear;
-  };
-  const choose = (cards, chair) => cards.indexOf(bad ? cantPick(cards, chair) : canPick(cards));
 
   switch (v.phase) {
     case "roles": return { do: "ready" };
@@ -127,11 +127,8 @@ export function decide(v, rnd = Math.random) {
       const sum = slate.reduce((x, i) => x + S.cant[i], 0);
       return { do: "vote", yes: v.chair === me || (v.failed && v.price <= 1) || sum + fuzz(0.3) < 3 * base * (1 + 0.25 * v.failed) + 0.05 };
     }
-    case "movers": return { do: "send", card: choose(v.myHand, false) };
-    case "chair": {
-      if (v.canBinBoth && !bad) return { do: "binboth" };
-      return { do: "pass", card: choose(v.myOptions.map((o) => o.card), true) };
-    }
+    case "movers": return { do: "send", card: choose(v.myHand) };
+    case "chair": return { do: "pass", card: choose(v.myOptions.map((o) => o.card)) };
     case "explain": {
       if (v.chair === me) {
         const n = v.myOptions.filter((o) => good(o.card)).length, truth = ["dd", "gd", "gg"][n];
@@ -143,7 +140,7 @@ export function decide(v, rnd = Math.random) {
       }
       const n = v.myHand.filter(good).length, g = good(v.mySent), truth = g ? (n === 2 ? "gg-g" : "gd-g") : n === 0 ? "dd-d" : "gd-d";
       if (!bad || g || n === 0) return { do: "claim", claim: truth };
-      if (!mate(v.chair) && !good(v.passed) && rnd() < 0.12) return { do: "claim", claim: "gd-g" };   // blame the chair
+      if (!mate(v.chair) && !good(v.passed) && rnd() < 0.15) return { do: "claim", claim: "gd-g" };   // blame the chair
       return { do: "claim", claim: v.before <= 3 && rnd() < 0.6 ? "gd-d" : "dd-d" };
     }
     case "spend": {

@@ -89,7 +89,7 @@ function lobby(m) {
 }
 
 const nm = (g, i) => esc(g.seats[i].name), names = (g, a) => a.map((i) => nm(g, i)).join(" and ");
-const ROLE = { can: "Can", cant: "Dodgy can't", heaps: "Heaps dodgy" };
+const ROLE = { can: "Can", cant: "Dodgy can't", heaps: "Heaps grubby" };
 
 function table(m, g) {
   const over = g.phase === "over", me = g.seats[g.me];
@@ -97,7 +97,7 @@ function table(m, g) {
   const cols = g.n === 5 || g.n > 8 ? 5 : g.n === 6 ? 3 : 4, wide = innerWidth >= 860 ? Math.min(g.n, 5) : g.n === 6 ? 6 : cols;
   app.innerHTML = `<div class="table"><div class="left">
     <div class="sign"><h1>${esc(over && g.result.x ? "X" : g.company)}</h1>${me && !over ? `<button class="rolebtn" data-k="role" aria-expanded="${showRole}">${showRole ? ROLE[me.role] + (me.role === "heaps" ? " can't" : "") + ". Hide" : "Show my role"}</button>` : ""}</div>
-    <div class="ticker"><div class="price">$${g.price}<small>share price</small></div>${chart(g)}</div>
+    <div class="ticker"><div class="price">$${g.price}<small>share price</small></div>${chart(g)}${brand(g)}</div>
     <div class="tracks">${pips(g.good, g.win, "g", "Good policies", "✓")}${pips(g.bad, g.limit, "d", "Dodgy policies", "✗")}</div>
     <div class="seats" style="--cols:${wide}">${g.seats.map((s, i) => seat(g, s, i, sel)).join("")}</div>
     ${g.seats.some((s) => s.out) ? `<div class="protest" aria-label="Protesting outside">${g.seats.map((s, i) => s.out ? `<div class="protester"><div class="placard">${esc(sign(m, s.placard))}</div><div class="stick"></div>${nm(g, i)}, outside</div>` : "").join("")}</div>` : ""}
@@ -116,6 +116,9 @@ function minutes(g) {
   return out;
 }
 const pips = (n, max, k, label, mark) => `<div class="track"><span>${label}: ${n} of ${max}</span><div class="pips ${k}" style="--n:${max}" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? "on" : ""}">${i < n ? mark : ""}</i>`).join("")}</div></div>`;
+
+const FEEL = ["Boycott!", "On the nose", "Iffy", "Not bad", "Pretty good", "Loved", "Adored"];
+const brand = (g) => `<div class="brand ${g.mood ? "" : "boycott"}" role="img" aria-label="Brand sentiment ${g.mood} out of ${g.moodMax}: ${FEEL[g.mood]}"><span>Brand sentiment</span><span class="dots">${Array.from({ length: g.moodMax }, (_, i) => `<i class="${i < g.mood ? "on" : ""}"></i>`).join("")}</span><span>${FEEL[g.mood]}</span></div>`;
 
 function chart(g) {
   const W = innerWidth >= 860 ? 540 : Math.max(180, Math.min(620, innerWidth - 150)), H = 62, max = Math.max(g.line + 1, ...g.prices), pts = g.prices.slice(-16), E = W - 74, x = (i) => 4 + i * ((E - 12) / Math.max(7, pts.length - 1)), y = (v) => H - 5 - (v / max) * (H - 14);
@@ -138,7 +141,7 @@ function selectable(g) {
 function seat(g, s, i, sel) {
   const can = sel.list.includes(i), on = ui.pick.includes(i), over = g.phase === "over", out = s.out;
   const secret = s.role && !over && !out, show = s.role && (over || out || (showRole && secret));
-  const job = over || out ? "" : i === g.chair ? `<span class="job">Chair</span>` : g.movers.includes(i) ? `<span class="job mv">Mover</span>` : "";
+  const job = over || out ? "" : i === g.chair ? `<span class="job">Chair</span>` : g.movers.includes(i) ? `<span class="job mv" title="Mover and shaker" role="img" aria-label="Mover and shaker">M&amp;S</span>` : "";
   let vote = "";
   const r = g.reveal;
   if (r && r.votes && i in r.votes) vote = r.votes[i] ? `<span class="vote y">For</span>` : `<span class="vote n">Against</span>`;
@@ -151,10 +154,10 @@ function seat(g, s, i, sel) {
 
 // What this meeting's movers and chair have claimed so far
 const claims = (g) => { const c = g.feed.filter((f) => f.t === "claim" && f.m === g.meeting); return c.length ? `<ul class="claims">${c.map((f) => `<li>${said(g, f)}</li>`).join("")}</ul>` : ""; };
-const money = (d) => (d < 0 ? `costs $${-d}` : `makes $${d}`);
+const money = ({ d, kind }) => (kind === "shake" ? `brand ${d < 0 ? "+" : "−"}${Math.abs(d)}` : d < 0 ? `costs $${-d}` : `makes $${d}`);
 const memo = (c, o = {}) => {
   const tag = o.i != null ? "button" : "div";
-  return `<${tag} class="memo ${good(c) ? "g" : "d"} ${o.sel ? "sel" : ""} ${o.one ? "one" : ""}" ${o.i != null ? `type="button" data-k="card${o.i}" data-card="${o.i}" aria-pressed="${!!o.sel}"` : ""}><span class="kind"><span>${good(c) ? "✓ Good" : "✗ Dodgy"}</span><span>${money(c.d)}</span></span><span class="txt">${esc(c.text)}</span>${o.from ? `<span class="from">from ${o.from}</span>` : ""}</${tag}>`;
+  return `<${tag} class="memo ${good(c) ? "g" : "d"} ${o.sel ? "sel" : ""} ${o.one ? "one" : ""}" ${o.i != null ? `type="button" data-k="card${o.i}" data-card="${o.i}" aria-pressed="${!!o.sel}"` : ""}><span class="kind"><span>${good(c) ? "✓ Good" : "✗ Dodgy"} ${c.kind}</span><span>${money(c)}</span></span><span class="txt">${esc(c.text)}</span>${o.from ? `<span class="from">from ${o.from}</span>` : ""}</${tag}>`;
 };
 const head = (t, sub) => `<div class="top"><h2>${t}</h2><span class="clock" aria-label="Time left"></span></div>${sub ? `<p>${sub}</p>` : ""}`;
 const wait = (g) => { const w = g.waiting.filter((i) => i !== g.me); return w.length ? (w.length > 3 ? `Waiting on ${w.length} people.` : `Waiting on ${names(g, w).replace(/ and (?=.* and )/g, ", ")}.`) : ""; };
@@ -167,17 +170,17 @@ function stage(m, g) {
       const mates = g.seats.map((s, i) => [s, i]).filter(([s, i]) => i !== g.me && s.role);
       const others = g.cants - 1;
       const text = {
-        can: `<h2 class="goodtext">You're a can.</h2><p>Pass six good policies, or get the heaps dodgy can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p><p>Once ${g.xAfter} dodgy policies have passed, don't let the heaps dodgy can't take the chair with shares at $${g.line} or more.</p>`,
-        cant: `<h2 class="dodgytext">You're a dodgy can't.</h2><p>Pretend to be a can. Your people: ${mates.map(([s, i]) => `<b>${nm(g, i)}</b>${s.role === "heaps" ? " (the heaps dodgy can't, who doesn't know you're helping)" : ""}`).join(", ")}.</p><p>Once ${g.xAfter} dodgy policies have passed, the heaps dodgy can't can win from the chair if shares are at $${g.line} or more. Help get them there without giving them away.</p>`,
-        heaps: `<h2 class="dodgytext">You're the heaps dodgy can't.</h2><p>Don't get caught. ${others === 1 ? "One dodgy can't is" : others + " dodgy can'ts are"} on your side and know who you are, but you don't know them. An audit will show you as a can.</p><p><b>Your big move:</b> once ${g.xAfter} dodgy policies have passed, take the chair with shares at $${g.line} or more and you can rename the company "X" and win.</p>`,
+        can: `<h2 class="goodtext">You're a can.</h2><p>Pass seven good policies, or get the heaps grubby can't sacked. There ${g.cants === 1 ? "is" : "are"} ${g.cants} can'ts among the ${g.n} of you.</p><p>Once ${g.xAfter} dodgy policies have passed, don't let the heaps grubby can't take the chair with shares at $${g.line} or more.</p>`,
+        cant: `<h2 class="dodgytext">You're a dodgy can't.</h2><p>Pretend to be a can. Your people: ${mates.map(([s, i]) => `<b>${nm(g, i)}</b>${s.role === "heaps" ? " (the heaps grubby can't, who doesn't know you're helping)" : ""}`).join(", ")}.</p><p>Once ${g.xAfter} dodgy policies have passed, the heaps grubby can't can win from the chair if shares are at $${g.line} or more. Help get them there without giving them away.</p>`,
+        heaps: `<h2 class="dodgytext">You're the heaps grubby can't.</h2><p>Don't get caught. ${others === 1 ? "One dodgy can't is" : others + " dodgy can'ts are"} on your side and know who you are, but you don't know them. An audit will show you as a can.</p><p><b>Your big move:</b> once ${g.xAfter} dodgy policies have passed, take the chair with shares at $${g.line} or more and you can rename the company "X" and win.</p>`,
       }[me.role];
       return text + (mine ? `<button class="btn go" data-k="ready">Take my seat</button>` : `<p class="small">${wait(g)}</p>`);
     }
     case "pick":
-      if (!mine) return head(`${chair} is in the chair`, g.xReady ? `If they're the heaps dodgy can't, they can become X and win right now.` : "They're choosing two movers to bring policies to the table.");
-      return head("You're in the chair", "Tap two people to be this meeting's movers." + (me.role === "heaps" && !g.canRebrand && g.bad >= g.xAfter ? ` Shares need to be at $${g.line} before you can become X.` : "")) + (g.canRebrand ? `<button class="btn bad" data-k="rebrand">Rename the company "X" and win</button>` : "") + `<button class="btn go" data-k="movers" ${ui.pick.length === 2 ? "" : "disabled"}>${ui.pick.length === 2 ? `Put up ${names(g, ui.pick)}` : `Choose ${2 - ui.pick.length} more`}</button>`;
+      if (!mine) return head(`${chair} is in the chair`, g.xReady ? `If they're the heaps grubby can't, they can become X and win right now.` : "They're choosing two movers and shakers to bring policies to the table.");
+      return head("You're in the chair", "Tap two people to be this meeting's movers and shakers." + (me.role === "heaps" && !g.canRebrand && g.bad >= g.xAfter ? ` Shares need to be at $${g.line} before you can become X.` : "")) + (g.canRebrand ? `<button class="btn bad" data-k="rebrand">Rename the company "X" and win</button>` : "") + `<button class="btn go" data-k="movers" ${ui.pick.length === 2 ? "" : "disabled"}>${ui.pick.length === 2 ? `Put up ${names(g, ui.pick)}` : `Choose ${2 - ui.pick.length} more`}</button>`;
     case "vote":
-      return head(`${chair} puts up ${two}`, mine ? `Do you back them?${g.failed ? " If this fails, shares drop $1." : ""}` : me && !me.out ? `You voted ${g.myVote ? "for" : "against"}. ${wait(g)}` : wait(g)) + (mine ? yesNo() : "");
+      return head(`${chair} puts up ${two}`, (mine ? `Do you back them?${g.failed ? " If this fails, shares drop $1." : ""}` : me && !me.out ? `You voted ${g.myVote ? "for" : "against"}. ${wait(g)}` : wait(g))) + (mine ? yesNo() : "");
     case "spill": {
       const t = nm(g, g.spill.target);
       return head(`Should ${t} resign?`, mine ? `${nm(g, g.spill.by)} called the vote. More than half must agree. If ${t} is a can, sacking them passes a dodgy policy.` : wait(g)) + (mine ? yesNo("Sack them", "Keep them") : "");
@@ -192,20 +195,20 @@ function stage(m, g) {
       if (!mine) return head(`${two} are choosing`, "Each was dealt two secret policies and sends one to the chair.");
       return head("Send one to the chair", "The other goes in the bin. Only you see these.") + cards(g.myHand, "Send this one");
     case "chair":
-      if (!mine) return head(`${chair} is deciding`, `They have one policy from each mover. One will pass.`) + (g.mySent ? `<p class="small">You sent: ${esc(g.mySent.text)}</p>` : "");
-      return head("Pass one of these", `Shares are at $${g.price}. The other goes in the bin.`) + cards(g.myOptions.map((o) => o.card), "Pass this one", g.myOptions.map((o) => nm(g, o.from))) + (g.canBinBoth ? `<button class="btn" data-k="binboth">Bin both, or we're sunk</button>` : "");
+      if (!mine) return head(`${chair} is deciding`, `They have one policy from each of them. One will pass.`) + (g.mySent ? `<p class="small">You sent: ${esc(g.mySent.text)}</p>` : "");
+      return head("Pass one of these", `Shares are at $${g.price} and brand sentiment is ${g.mood}. The other goes in the bin.`) + cards(g.myOptions.map((o) => o.card), "Pass this one", g.myOptions.map((o) => nm(g, o.from)));
     case "explain": {
       const passed = memo(g.passed, { one: true });
       if (!mine) return head("Explain yourselves", wait(g)) + passed + claims(g);
       const opts = g.me === g.chair
         ? [["gg", "Both policies I got were good."], ["gd", "I got one good and one dodgy."], ["dd", "Both policies I got were dodgy."], ["none", "No comment."]]
-        : [["gg-g", "I was dealt two good ones, and sent one up."], ["gd-g", "I was dealt one of each. I sent the good one."], ["gd-d", "One of each. I sent the dodgy one. We needed the money."], ["dd-d", "I was dealt two dodgy ones. My hands were tied."], ["none", "No comment."]];
+        : [["gg-g", "I was dealt two good ones, and sent one up."], ["gd-g", "I was dealt one of each. I sent the good one."], ["gd-d", "One of each. I sent the dodgy one. It was a business decision."], ["dd-d", "I was dealt two dodgy ones. My hands were tied."], ["none", "No comment."]];
       const real = g.me === g.chair ? `You got ${g.myOptions.map((o) => (good(o.card) ? "a good one" : "a dodgy one")).join(" and ")}.` : `You were dealt ${g.myHand.map((c) => (good(c) ? "a good one" : "a dodgy one")).join(" and ")}, and sent the ${good(g.mySent) ? "good" : "dodgy"} one.`;
       return head("Explain yourself", `${real} You can tell the board anything.`) + passed + `<div class="lines">${opts.map(([k, t]) => `<button class="btn" data-k="claim-${k}" data-claim="${k}">${t}</button>`).join("")}</div>`;
     }
     case "spend": {
       if (!mine) return head(`${chair} can spend`, "An audit, a press leak or a forced resignation.") + claims(g);
-      const c = g.canSpend, info = { audit: ["Audit, $1", "Tap someone to secretly check their books."], leak: ["Press leak, $1", "Tap a mover to show everyone what they were dealt."], spill: ["Force out, $2", "Tap someone. The board votes on whether they go. Sack a can and a dodgy policy passes by itself."] };
+      const c = g.canSpend, info = { audit: ["Audit, $1", "Tap someone to secretly check their books."], leak: ["Press leak, $1", "Tap a mover and shaker to show everyone what they were dealt."], spill: ["Force out, $2", "Tap someone. The board votes on whether they go. Sack a can and a dodgy policy passes by itself."] };
       return head(`Spend some of the $${g.price}?`, ui.power ? info[ui.power][1] : "Or save it for a good policy.") + claims(g) +
         `<div class="row">${Object.keys(info).map((k) => `<button class="btn ${ui.power === k ? "go" : ""}" data-k="power-${k}" data-power="${k}" aria-pressed="${ui.power === k}" ${c[k].filter((i) => i !== g.me).length ? "" : "disabled"}>${info[k][0]}</button>`).join("")}</div>` +
         (ui.power ? `<button class="btn go" data-k="buy" ${ui.pick.length ? "" : "disabled"}>${ui.pick.length ? { audit: "Audit ", leak: "Leak on ", spill: "Call for the head of " }[ui.power] + nm(g, ui.pick[0]) : "Choose someone"}</button>` : "") + `<button class="btn" data-k="skip">Save the money</button>`;
@@ -213,12 +216,12 @@ function stage(m, g) {
     case "announce": {
       if (!mine) return head(`${chair} is reading the audit`, "They can tell you anything.");
       const a = g.auditResult, t = nm(g, a.target);
-      return head(`${t} is ${a.result === "cant" ? "a dodgy can't" : "a can, on paper"}`, a.result === "can" ? "The heaps dodgy can't would look exactly the same. What will you tell the board?" : "What will you tell the board?") + `<div class="row"><button class="btn" data-k="ann-can" data-said="can">They're a can</button><button class="btn" data-k="ann-cant" data-said="cant">They're a can't</button><button class="btn" data-k="ann-none" data-said="none">No comment</button></div>`;
+      return head(`${t} is ${a.result === "cant" ? "a dodgy can't" : "a can, on paper"}`, a.result === "can" ? "The heaps grubby can't would look exactly the same. What will you tell the board?" : "What will you tell the board?") + `<div class="row"><button class="btn" data-k="ann-can" data-said="can">They're a can</button><button class="btn" data-k="ann-cant" data-said="cant">They're a can't</button><button class="btn" data-k="ann-none" data-said="none">No comment</button></div>`;
     }
     case "agm": case "runoff": {
       const title = g.phase === "agm" ? "Emergency AGM" : `${names(g, g.finalists)}: which one?`;
       if (!mine) return head(title, me && "myVote" in g ? `You named ${nm(g, g.myVote)}. ${wait(g)}` : wait(g));
-      return head(title, "Last chance. Tap the person you think is the heaps dodgy can't.") + `<button class="btn go" data-k="name" ${ui.pick.length ? "" : "disabled"}>${ui.pick.length ? `Name ${nm(g, ui.pick[0])}` : "Choose someone"}</button>`;
+      return head(title, "Last chance. Tap the person you think is the heaps grubby can't.") + `<button class="btn go" data-k="name" ${ui.pick.length ? "" : "disabled"}>${ui.pick.length ? `Name ${nm(g, ui.pick[0])}` : "Choose someone"}</button>`;
     }
     case "over": return ending(m, g);
   }
@@ -235,19 +238,19 @@ function ending(m, g) {
   const key = code + g.feed[g.feed.length - 1].n, replay = endSeen !== key; endSeen = key;
   return `<h2 class="${r.side === "cans" ? "goodtext" : "dodgytext"}">${title}${me ? (won ? ", and so do you" : ". You don't") : ""}</h2>
     ${r.x ? `<div class="xsign" aria-label="The company is now called X">${replay ? `<span class="old" aria-hidden="true">${letters}</span>` : ""}<span class="new" ${replay ? "" : `style="animation:none;opacity:1"`} aria-hidden="true">X</span></div>` : ""}
-    <p>${esc(r.text)}${r.how === "takeover" || r.how === "rebrand" || r.how === "policies" ? ` ${nm(g, heaps)} was the heaps dodgy can't.` : ""}</p>
+    <p>${esc(r.text)}${r.how === "takeover" || r.how === "rebrand" || r.how === "policies" ? ` ${nm(g, heaps)} was the heaps grubby can't.` : ""}</p>
     <ul class="news">${r.headlines.slice(0, 4).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
     <details ${ui.truth ? "open" : ""} data-truth><summary>What really happened</summary><ol class="truth">${g.history.map((h) => truth(g, h)).join("")}</ol></details>
     <div class="row">${m.host ? `<button class="btn go" data-k="again">Play again</button>` : `<p>The host can start another.</p>`}<button class="btn" data-k="leave">Leave</button></div>`;
 }
 function truth(g, h) {
-  const w = (c) => `<span class="${good(c) ? "goodtext" : "dodgytext"}">${good(c) ? "good" : "dodgy"}</span>`, fib = `<span class="fib">Lied about it.</span>`;
+  const w = (c) => `<span class="${good(c) ? "goodtext" : "dodgytext"}">${good(c) ? "good" : "dodgy"} ${c.kind}</span>`, fib = `<span class="fib">Lied about it.</span>`;
   const bits = h.movers.map((i) => {
     const n = h.hands[i].filter(good).length, real = ["dd", "gd", "gg"][n] + (good(h.sent[i]) ? "-g" : "-d"), c = h.claims[i];
     return `${nm(g, i)} had ${w(h.hands[i][0])} and ${w(h.hands[i][1])}, sent ${w(h.sent[i])}. ${c && c !== "none" && c !== real ? fib : ""}`;
   });
   const n = h.options.filter((o) => good(o.card)).length, c = h.claims[h.chair];
-  bits.push(h.binnedBoth ? `${nm(g, h.chair)} binned both.` : `${nm(g, h.chair)} passed ${w(h.passed)}. ${c && c !== "none" && c !== ["dd", "gd", "gg"][n] ? fib : ""}`);
+  bits.push(`${nm(g, h.chair)} passed ${w(h.passed)} from ${nm(g, h.movers.find((i) => h.sent[i].text === h.passed.text))}. ${c && c !== "none" && c !== ["dd", "gd", "gg"][n] ? fib : ""}`);
   if (h.audit) { const a = h.audit; bits.push(`${nm(g, a.by)} audited ${nm(g, a.target)}. ${a.said !== "none" && a.said !== a.result ? fib : ""}`); }
   if (h.backfire) bits.push(`The board sacked ${nm(g, h.backfire.target)}, who was a can, so a ${w(h.backfire.card)} policy passed by itself.`);
   return `<li><b>Meeting ${h.meeting}</b><br>${bits.join("<br>")}</li>`;
@@ -317,7 +320,6 @@ app.addEventListener("click", async (e) => {
     case "yes": return act({ do: "vote", yes: true });
     case "no": return act({ do: "vote", yes: false });
     case "usecard": return act({ do: g.phase === "movers" ? "send" : "pass", card: ui.card });
-    case "binboth": return act({ do: "binboth" });
     case "buy": return act({ do: "buy", power: ui.power, target: ui.pick[0] });
     case "skip": return act({ do: "skip" });
     case "name": return act({ do: "name", target: ui.pick[0] });
