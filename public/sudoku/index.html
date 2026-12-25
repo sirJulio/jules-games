@@ -388,6 +388,7 @@ function blankGame(p, level, extra) {
   return Object.assign({
     level, puzzle: p.puzzle.slice(), solution: p.solution.slice(), values: p.puzzle.slice(),
     notes: new Array(81).fill(0), mine: new Array(81).fill(0), autoOn: false, hinted: [], score: 0, scored: [], unitsDone: [], lastAt: 0, finishBonus: 0, submitted: false, elapsed: 0, mistakes: 0, hints: 0, done: false, daily: null, started: Date.now(),
+    slips: 0, noted: false,        // for badges: wrong numbers placed (counted even when mistakes aren't shown), and any notes used
   }, extra || {});
 }
 async function newGame(level, seed, extra) {
@@ -434,7 +435,7 @@ function input(d, asNote) {
   const i = sel;
   if (asNote) {
     if (G.values[i]) return;
-    pushUndo(); G.notes[i] ^= 1 << (d - 1);
+    pushUndo(); G.notes[i] ^= 1 << (d - 1); G.noted = true;
     // remember the player's own marks, so Auto notes can later take away only its own
     if (G.notes[i] & (1 << (d - 1))) G.mine[i] |= 1 << (d - 1); else G.mine[i] &= ~(1 << (d - 1));
   } else {
@@ -442,6 +443,7 @@ function input(d, asNote) {
     if (G.values[i] === d) { G.values[i] = 0; }              // same number again clears it
     else {
       G.values[i] = d; G.notes[i] = 0;
+      if (d !== G.solution[i]) G.slips++;
       if (d !== G.solution[i] && opts.mistakes) { G.mistakes++; addPoints(i, -SCORE[G.level].base, 'bad'); }
       if (opts.autoNotes) for (const p of E.PEERS[i]) G.notes[p] &= ~(1 << (d - 1));
       if (d === G.solution[i]) scorePlacement(i, true);
@@ -483,7 +485,7 @@ function hint() {
 // Off again: those automatic marks go, and only the ones the player wrote themselves stay.
 function fillNotes() {
   if (!G || G.done || paused || busy) return;
-  pushUndo();
+  pushUndo(); G.noted = true;
   const mine = G.notes.map((m, i) => m & G.mine[i]);     // the player's own marks that are still showing
   if (G.autoOn) {
     G.notes = mine; G.autoOn = false;
@@ -719,7 +721,7 @@ function showDone() {
   if (!clean) rows.push(['', 'Best times count games without hints.']);
   $('doneStats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   $('doneDlg').showModal();
-  if (!G.counted) { G.counted = true; save(); JGBadges.finish('sudoku', { won: true, level: G.level, mistakes: G.mistakes | 0, hints: G.hints | 0, daily: G.daily || null }); }
+  if (!G.counted) { G.counted = true; save(); JGBadges.finish('sudoku', { won: true, level: G.level, mistakes: G.mistakes | 0, hints: G.hints | 0, daily: G.daily || null, slips: G.slips, noted: G.noted }); }
   offerScore();
 }
 
