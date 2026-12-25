@@ -25,7 +25,7 @@ test("bots finish legal games at every board size", () => {
   for (let n = 5; n <= 10; n++) for (let k = 0; k < 12; k++) {
     const g = play(n, n * 1000 + k, (g) => {
       const inHands = g.phase === "movers" ? g.cur.movers.reduce((x, i) => x + (g.cur.sent[i] ? 1 : 2), 0) : g.phase === "chair" ? 2 : 0;
-      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 23, "a policy went missing in " + g.phase);
+      assert.equal(g.deck.length + g.binned.length + inHands + g.good + g.bad, 25, "a policy went missing in " + g.phase);
       assert.ok(g.price > 0);
     });
     assert.ok(g.result.side === "cans" || g.result.side === "cants");
@@ -79,7 +79,7 @@ test("sacked people can only hold up signs", () => {
 test("the winning good policy wins even at $0, and any earlier $0 loses", () => {
   for (const [good, side] of [[E.WIN - 1, "cans"], [E.WIN - 2, "cants"]]) {
     const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.good = good; g.price = 1;
-    const c = { text: "x", d: -1 }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, card: c }, { from: 2, card: { text: "y", d: 1 } }] };
+    const c = { text: "x", d: -1, kind: "move" }; g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: [{ from: 1, card: c }, { from: 2, card: { text: "y", d: 1, kind: "shake" } }] };
     E.act(g, 0, { do: "pass", card: 0 }); assert.equal(g.result.side, side);
   }
 });
@@ -87,12 +87,39 @@ test("the winning good policy wins even at $0, and any earlier $0 loses", () => 
 test("sacking a can passes a dodgy policy; sacking a dodgy can't doesn't", () => {
   for (const [role, bad0, phase] of [["can", 1, "pick"], ["can", 4, "agm"], ["cant", 1, "pick"]]) {
     const g = E.newGame(people(7), rng(4)), t = g.seats.findIndex((s) => s.role === role);
-    g.bad = bad0; g.price = 5; g.history = [{}]; g.spill = { by: 0, target: t }; g.phase = "spill"; g.chair = (t + 1) % 7; g.votes = {};
+    g.bad = bad0; g.price = 5; g.mood = 3; g.history = [{}]; g.spill = { by: 0, target: t }; g.phase = "spill"; g.chair = (t + 1) % 7; g.votes = {};
     for (const i of E.alive(g)) E.act(g, i, { do: "vote", yes: true });
     E.next(g, rng(1));
-    assert.equal(g.phase, phase); assert.equal(g.bad, bad0 + (role === "can" ? 1 : 0)); assert.equal(g.price > 5, role === "can");
-    assert.equal(g.deck.length + g.binned.length, role === "can" ? 22 : 23);
+    assert.equal(g.phase, phase); assert.equal(g.bad, bad0 + (role === "can" ? 1 : 0)); assert.equal(g.price > 5 || g.mood < 3, role === "can");
+    assert.equal(g.deck.length + g.binned.length, role === "can" ? 24 : 25);
   }
+});
+
+test("a move changes the share price, a shake changes brand sentiment", () => {
+  for (const [kind, d, price, mood] of [["move", -2, 3, 3], ["move", 2, 7, 3], ["shake", -2, 5, 5], ["shake", 2, 5, 1]]) {
+    const g = E.newGame(people(5), rng(1)); g.phase = "chair"; g.chair = 0; g.price = 5; g.mood = 3;
+    const c = { text: "x", d, kind }, o = [{ from: 1, card: c }, { from: 2, card: c }];
+    g.cur = { movers: [1, 2], hands: {}, sent: {}, claims: {}, options: o };
+    E.act(g, 0, { do: "pass", card: 0 }); assert.deepEqual([g.price, g.mood], [price, mood]);
+  }
+});
+
+test("a boycott drops the price every meeting until sentiment recovers, and can sink the company", () => {
+  const g = E.newGame(people(5), rng(1)), skip = () => { g.phase = "spend"; g.cur = { movers: [1, 2] }; E.act(g, g.chair, { do: "skip" }); };
+  g.price = 5; g.mood = 1; skip(); assert.equal(g.price, 5);
+  g.mood = 0; skip(); assert.equal(g.price, 4); skip(); assert.equal(g.price, 3);
+  g.mood = 1; skip(); assert.equal(g.price, 3);
+  g.price = 1; g.mood = 0; skip(); assert.equal(g.result.how, "takeover");
+});
+
+test("nobody but the chair and the senders can tell who sent the policy that passed", () => {
+  for (let k = 0; k < 15; k++) play(5 + (k % 6), 300 + k, (g) => {
+    if (g.phase !== "explain") return;
+    const watcher = g.seats.findIndex((s, i) => i !== g.chair && !g.cur.movers.includes(i)), v = E.view(g, watcher);
+    for (const x of ["options", "sent", "hands", "myOptions", "mySent"]) assert.equal(v[x], undefined);
+    const news = v.feed.filter((f) => f.t === "news" && f.text.startsWith("Passed:")).at(-1).text.replace(g.cur.passed.text, "");
+    for (const i of g.cur.movers) assert.ok(!news.includes(g.seats[i].name));
+  });
 });
 
 test("bad messages are refused without breaking the game", () => {
@@ -106,7 +133,7 @@ test("chatter is always allowed", () => {
 });
 
 test("there are enough policies, and words are unique", () => {
-  assert.ok(GOOD.filter((p) => p[1] === -1).length >= 6 && GOOD.filter((p) => p[1] === -2).length >= 3);
-  assert.ok(DODGY.filter((p) => p[1] === 1).length >= 9 && DODGY.filter((p) => p[1] === 2).length >= 4);
+  for (const [list, counts] of [[GOOD, E.DECK.good], [DODGY, E.DECK.dodgy]]) for (const kind of ["move", "shake"]) counts[kind].forEach((many, i) =>
+    assert.ok(list.filter((p) => p[2] === kind && Math.abs(p[1]) === i + 1).length >= many));
   for (const l of [LINES, PLACARDS]) assert.equal(new Set(l.map((x) => x.id)).size, l.length);
 });

@@ -3,10 +3,12 @@
 //
 // In:  {type:"hello",player,name} then {type:"seats",n} {type:"start"} {type:"again"} {type:"kick",i} {type:"act",a:{do:…}} {type:"ping"}
 // Out: {type:"room",…} (lobby and who's here) with .game = view(g, seat) once it has started, or {type:"error",text}
-import { newGame, act, next, pending, isAuto, view, alive } from "./engine.js";
+import { newGame, act, next, pending, isAuto, view, RULES } from "./engine.js";
 import { decide, chatter } from "./bots.js";
 import { BOTS, LINES, PLACARDS } from "./words.js";
 import { nameTaken } from "../players.js";
+import { award, withPins } from "../badges.js";
+import { earned } from "./badges.js";
 
 const CODE = /^[a-z]{4}$/;
 const DAY = 86400000;
@@ -28,6 +30,7 @@ export class BoardRoom {
 
   async load() {
     if (!this.r) this.r = (await this.ctx.storage.get("room")) || { people: [], seats: 5, game: null, ids: [], botAt: 0, phaseKey: "", deadline: 0, chatAt: 0, seenFeed: 0 };
+    if (this.r.game && this.r.game.rules !== RULES) { this.r.game = null; this.r.ids = []; }   // saved under older rules: back to the lobby
     return this.r;
   }
 
@@ -67,8 +70,10 @@ export class BoardRoom {
     const p = r.people.find((x) => x.id === id);
     const free = (n) => !r.people.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase());
     let nm = name; for (let k = 2; !free(nm); k++) nm = name.slice(0, 17) + " " + k;
+    const pins = this.env.DB ? (await withPins(this.env.DB, [{ player: id }]))[0].pins : null;
+    if (p) p.pins = pins;
     if (p) { p.goneAt = 0; if (!r.game || r.game.phase === "over") p.name = nm; }
-    else if (r.people.length < MAX_WATCHERS) r.people.push({ id, name: nm, goneAt: 0 });
+    else if (r.people.length < MAX_WATCHERS) r.people.push({ id, name: nm, goneAt: 0, pins });
   }
 
   host(r) { const on = this.here(); return (r.people.find((p) => on.has(p.id)) || r.people[0] || {}).id; }
@@ -107,7 +112,18 @@ export class BoardRoom {
     const list = people.map((p) => ({ id: p.id, name: p.name }));
     while (list.length < n) list.push({ id: null, name: names.pop() || "Temp " + list.length, bot: true });
     list.sort(() => Math.random() - 0.5);
-    r.game = newGame(list); r.ids = list.map((p) => p.id); r.phaseKey = ""; r.seenFeed = r.game.feedN; r.chatAt = 0; r.botAt = 0;
+    r.game = newGame(list); r.ids = list.map((p) => p.id); r.badged = null; r.phaseKey = ""; r.seenFeed = r.game.feedN; r.chatAt = 0; r.botAt = 0;
+  }
+
+  // Once per game: hand out badges, and remember which were new so each player's page can say so.
+  // Rooms saved before badges existed have no r.badged, so a game that was already over gets them too.
+  async badges(r) {
+    r.badged = {};
+    const list = earned(r.game);
+    await Promise.all(r.ids.map(async (id, i) => {
+      if (!id || !list[i].length) return;
+      try { r.badged[id] = await award(this.env, id, list[i]); } catch (e) { console.error("badges", e); }
+    }));
   }
 
   // Seats a bot should act for: real bots, plus people who've been gone a while
@@ -121,6 +137,7 @@ export class BoardRoom {
     const g = r.game, now = Date.now(), on = this.here();
     for (const p of r.people) { if (on.has(p.id)) p.goneAt = 0; else p.goneAt ||= now; }
     if (!g || g.phase === "over") r.people = r.people.filter((p) => !p.goneAt || now - p.goneAt < 60000);
+    if (g && g.phase === "over" && !r.badged) await this.badges(r);
     const playing = g && g.phase !== "over", humans = r.ids.filter((id) => id && on.has(id)).length;
     let at = now + DAY;                                    // nobody here: tidy up in a day
     if (playing && humans) {
@@ -192,10 +209,12 @@ export class BoardRoom {
     if (!id || ws.readyState !== 1) return;
     const on = this.here(), g = r.game, host = this.host(r);
     const out = { type: "room", seats: r.seats, host: id === host, you: r.people.findIndex((p) => p.id === id),
-      people: r.people.map((p) => ({ name: p.name, on: on.has(p.id), host: p.id === host })), lines: LINES, placards: PLACARDS };
+      people: r.people.map((p) => ({ name: p.name, on: on.has(p.id), host: p.id === host, ...(p.pins ? { pins: p.pins } : {}) })), lines: LINES, placards: PLACARDS };
     if (g) {
       out.game = view(g, r.ids.indexOf(id));
       out.game.away = r.ids.map((x) => !!x && !on.has(x));
+      out.game.pins = r.ids.map((x) => (x && r.people.find((p) => p.id === x)?.pins) || null);
+      if (g.phase === "over" && r.badged?.[id]?.length) out.badges = r.badged[id];
       if (r.deadline) out.left = Math.max(0, r.deadline - Date.now());
     }
     try { ws.send(JSON.stringify(out)); } catch {}

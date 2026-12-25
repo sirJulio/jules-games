@@ -62,6 +62,11 @@ main{max-width:1080px;margin:0 auto;padding:4px 12px 32px}
 .price small{display:block;font-size:.72rem;font-weight:600;font-stretch:100%;color:#b9c5d4;margin-top:3px}
 .ticker svg{width:100%;height:62px;display:block;overflow:visible}
 .ticker text{font:600 10px Archivo,system-ui,sans-serif;fill:#c4cfdc}
+.brand{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.82rem;font-weight:600;color:#d5dee8}
+.brand .dots{display:flex;gap:4px}
+.brand .dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid #5d6f87}
+.brand .dots i.on{background:#ff9f5a;border-color:#ff9f5a}
+.brand.boycott span:last-child{color:#ff9dbb;font-weight:800}
 .tracks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .track{display:grid;gap:4px}
 .track span{font-size:.82rem;font-weight:600;color:#d5dee8}
@@ -153,3 +158,4 @@ dialog:not(.jgp-dlg) h2{font-size:1.35rem;font-weight:800;font-stretch:112%;marg
 }
 @media (max-width:859px){.left{display:grid;gap:10px}}
 @media (prefers-reduced-motion:reduce){.xsign .old i{animation-duration:.01s;animation-delay:0s}.xsign .new{animation-duration:.01s;animation-delay:.02s}}
+.seat .badges{display:flex;justify-content:center;margin-top:-2px}.seat .badges span{margin:0 -1px!important}

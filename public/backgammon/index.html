@@ -1168,6 +1168,9 @@ function render(){
     const iLost=mode==="online"?was[l]===me:mode==="ai"?l==="w":false;
     if(celebrated!==gameKey&&celebrateReady){if(iWon)celebrate();else if(iLost)consoleLoser()}
     resultExtra(iWon?"winner":iLost?"loser":"observer",w);
+    // badges: once per finished game, for a player who had a seat (the win chances can take a moment to arrive)
+    if(iPlayed&&was.w!==was.b&&S.id&&badgeGame!==S.id&&celebrateReady){badgeGame=S.id;const n=S;
+      setTimeout(()=>JGBadges.finish("backgammon",{won:was[w]===me,bot:String(was[l]||"").startsWith("bot:"),kind:n.kind||"single",brink:S===n&&verdict(w)==="vBrink"}),1500)}
     celebrated=gameKey;
   }
   const seatTxt=c=>isBot(c)?botLabel(S.seats[c])+(botMine(c)?" ("+t("thisDevice")+")":""):S.seats[c]?(nameOf(S.seats[c])+(S.seats[c]===me&&!local?" ("+t("seatYou")+")":"")):t("seatOpen");
@@ -1397,7 +1400,7 @@ function maybeChime(){
   chimeKey=key;chimeReady=true;
 }
 // ---------- Winner's celebration: a confetti burst, then a few fireworks, drawn on a canvas over the page ----------
-let celebrated=null,celebrateReady=false;setTimeout(()=>{celebrateReady=true},1500); // not for a game already over when the page opened
+let celebrated=null,badgeGame=null,celebrateReady=false;setTimeout(()=>{celebrateReady=true},1500); // not for a game already over when the page opened
 function celebrate(){
   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const cv=document.createElement("canvas"),dpr=Math.min(2,devicePixelRatio||1);

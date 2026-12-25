@@ -1,4 +1,5 @@
 import { nameTaken } from "./players.js";
+import { withPins } from "./badges.js";
 // Minesweeper scoreboards, kept in the D1 database (binding DB), table "minesweeper_scores" (created on first use).
 // GET  /api/minesweeper/scores?board=expert&player=<id> → top 20 fastest for a level (each player's best),
 //      plus that player's own best and rank if they're outside the top 20
@@ -35,12 +36,13 @@ async function board(db, url) {
   if (!LEVELS[b]) return json({ error: "bad board" }, 400);
   const player = url.searchParams.get("player") || "";
   const { results } = await db.prepare("SELECT player, name, secs, at FROM minesweeper_scores WHERE board = ?1 ORDER BY secs ASC, at ASC LIMIT 20").bind(b).all();
-  const out = { board: b, top: results.map(({ player: p, ...r }, i) => ({ rank: i + 1, ...r, me: p === player })) };
+  const out = { board: b, top: (await withPins(db, results)).map(({ player: p, ...r }, i) => ({ rank: i + 1, ...r, me: p === player })) };
   if (player && !out.top.some((r) => r.me)) {
     const mine = await db.prepare("SELECT name, secs, at FROM minesweeper_scores WHERE board = ?1 AND player = ?2").bind(b, player).first();
     if (mine) {
       const ahead = await db.prepare("SELECT COUNT(*) AS n FROM minesweeper_scores WHERE board = ?1 AND (secs < ?2 OR (secs = ?2 AND at < ?3))").bind(b, mine.secs, mine.at).first();
-      out.mine = { rank: ahead.n + 1, ...mine, me: true };
+      const [{ player: _, ...r }] = await withPins(db, [{ player, ...mine }]);
+      out.mine = { rank: ahead.n + 1, ...r, me: true };
     }
   }
   out.players = (await db.prepare("SELECT COUNT(*) AS n FROM minesweeper_scores WHERE board = ?1").bind(b).first()).n;
