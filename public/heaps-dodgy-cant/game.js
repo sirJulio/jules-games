@@ -72,7 +72,7 @@ function home() {
     <div class="card"><button class="btn go wide" data-k="create">Start a boardroom</button>
       <form class="join"><input id="codeIn" aria-label="Room code" placeholder="Room code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn">Join</button></form>
       <button class="btn wide" data-k="solo">Play with bots</button></div>
-    <button class="link" data-k="rules">How to play</button></div>`;
+    <button class="link" data-k="rules">How to play</button>${$("#xmas").innerHTML}</div>`;
   $(".join").onsubmit = (e) => { e.preventDefault(); const c = $("#codeIn").value.trim().toLowerCase(); if (/^[a-z]{4}$/.test(c)) enter(c); else toast("Room codes are four letters."); };
 }
 
