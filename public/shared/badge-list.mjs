@@ -31,6 +31,7 @@ export const GROUPS = [
     B("su-week", "Seven Up", "Finish the daily puzzle seven days running.", "A whole week without missing one.", s, "seven"),
     B("su-set", "Full Set", "Finish a puzzle at every level.", "Easy to Ecapeca, the lot.", s, "set"),
     B("su-divine", "Divine Intervention", "Finish the Ecapeca level without a hint.", "A higher power is impressed.", g, "divine"),
+    B("su-ecapeca", "Ecapeca", "Finish a Medium puzzle or above with no mistakes, no hints and no notes.", "All of it, in your head.", g, "brain"),
   ] },
   { id: "minesweeper", name: "Minesweeper", href: "/minesweeper/", colour: "#e08a3c", badges: [
     B("ms-easy", "Ten Toes", "Clear Beginner with everything still attached.", "All ten accounted for.", b, "toes"),
@@ -99,6 +100,7 @@ const RULES = {
     if (!f.won) return;
     const levels = mark("su-levels", f.level);
     return ["su-first", f.level !== "easy" && f.level !== "medium" && !f.mistakes && !f.hints && "su-clean", SU_LEVELS.every((l) => levels.includes(l)) && "su-set",
+      f.level !== "easy" && f.slips === 0 && f.noted === false && !f.hints && "su-ecapeca",
       f.level === "ecapeca" && !f.hints && "su-divine", f.daily && run(mark("su-days", f.daily), f.daily) >= 7 && "su-week"];
   },
   minesweeper: (f) => f.won && [{ beginner: "ms-easy", intermediate: "ms-mid", expert: "ms-expert" }[f.level], f.level !== "beginner" && f.flagged === false && "ms-noflag", f.level === "expert" && f.secs < 150 && "ms-quick"],
