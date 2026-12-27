@@ -4,8 +4,8 @@ import { search, uci, MATE } from "./engine.mjs";
 import { bookMoves } from "./openings.mjs";
 
 export const BOTS = [
-  { id: "biscuit", name: "Biscuit", what: "Kelpie pup", tier: "Beginner", says: "Learned the rules this morning. Mostly wants to chase the horsey.", depth: 1, wobble: 170, daft: 0.35, book: 0 },
-  { id: "snags", name: "Snags", what: "Magpie", tier: "Easy", says: "If it's shiny and it's loose, it's his. Rarely checks who's watching it.", depth: 1, wobble: 70, daft: 0.08, greed: 60, book: 0 },
+  { id: "biscuit", name: "Biscuit", what: "Kelpie pup", tier: "Beginner", says: "Learned the rules this morning. Mostly wants to chase the horsey.", depth: 1, wobble: 100, daft: 0.12, book: 0 },
+  { id: "snags", name: "Snags", what: "Magpie", tier: "Easy", says: "If it's shiny and it's loose, it's his. Rarely checks who's watching it.", depth: 1, wobble: 35, daft: 0.02, greed: 30, book: 0 },
   { id: "doris", name: "Doris", what: "Wombat", tier: "Casual", says: "Slow, solid and hard to shift. Misses the odd clever trick.", depth: 2, wobble: 45, daft: 0.03, book: 4 },
   { id: "kev", name: "Kev", what: "Lace monitor", tier: "Club night", says: "Sits dead still, then your bishop's gone.", depth: 3, wobble: 45, daft: 0, book: 6 },
   { id: "quill", name: "Quill", what: "Echidna", tier: "Tough", says: "Has read every book on it and will bring them up.", depth: 4, wobble: 12, daft: 0, book: 10 },
