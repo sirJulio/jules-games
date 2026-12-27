@@ -24,9 +24,9 @@ function d1() {
 const shared = d1();   // src/badges.js makes its tables once, so these tests share a database and use different players
 const call = async (env, path, body) => (await badgesRoute(new Request("https://x" + path, { method: "POST", body: JSON.stringify(body) }), env, new URL("https://x" + path))).json();
 
-test("51 badges, each with a drawing", () => {
-  assert.equal(BADGES.size, 51);
-  assert.equal(new Set(GROUPS.flatMap((g) => g.badges.map((b) => b.name))).size, 51);
+test("56 badges, each with a drawing", () => {
+  assert.equal(BADGES.size, 56);
+  assert.equal(new Set(GROUPS.flatMap((g) => g.badges.map((b) => b.name))).size, 56);
   for (const b of BADGES.values()) { assert.ok(hasArt(b.art), b.id); assert.ok(!badgeSvg(b, b.colour).includes("undefined"), b.id); }
 });
 
@@ -44,6 +44,11 @@ test("rules give what the list promises", () => {
   assert.deepEqual(got("words", { won: false, mistakes: 4, date: day(0) }), []);
   assert.deepEqual(got("crossword", { won: true, reveals: 1, checks: 0, secs: 100, date: day(0), onDay: true }), []);
   assert.deepEqual(got("backgammon", { won: true, bot: true, kind: "backgammon" }), ["bg-bot", "bg-triple", "bg-win"]);
+  const ch = (f, m) => got("chess", { won: true, bot: null, helped: false, how: "checkmate", moves: 40, mateBy: "q", under: false, ...f }, m);
+  assert.deepEqual(ch({}), ["ch-first"]); assert.deepEqual(ch({ won: false }), []); assert.deepEqual(ch({ how: "resign", moves: 1 }), []);
+  assert.deepEqual(ch({ mateBy: "n", under: true }), ["ch-first", "ch-knight", "ch-under"]); assert.deepEqual(ch({ how: "resign", mateBy: "n" }), ["ch-first"]);
+  assert.deepEqual(ch({ bot: "tempest" }), ["ch-first", "ch-tempest"]); assert.deepEqual(ch({ bot: "tempest", helped: true }), ["ch-first"]);
+  const cm = marks(); assert.deepEqual(["biscuit", "snags", "snags", "doris", "kev"].map((bot) => ch({ bot }, cm).includes("ch-regulars")), [false, false, false, false, true]);
   const ec = (f) => got("sudoku", { won: true, level: "medium", mistakes: 0, hints: 0, slips: 0, noted: false, ...f }).includes("su-ecapeca");
   assert.ok(ec({})); assert.ok(ec({ level: "ecapeca" }));
   for (const f of [{ level: "easy" }, { slips: 1 }, { hints: 1 }, { noted: true }, { slips: undefined, noted: undefined }]) assert.ok(!ec(f), JSON.stringify(f));
