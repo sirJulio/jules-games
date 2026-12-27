@@ -34,6 +34,15 @@ class_name = "BoardRoom"
 tag = "v3"
 new_sqlite_classes = ["BoardRoom"]
 
+# Hangman games, one Durable Object per room code (src/hangman/room.js)
+[[durable_objects.bindings]]
+name = "HANGMAN"
+class_name = "HangRoom"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["HangRoom"]
+
 # Players (name + PIN). Table "players"; see claim() in src/worker.js
 [[d1_databases]]
 binding = "DB"
@@ -56,6 +65,10 @@ class_name = "KKEvent"
 [[env.sandbox.durable_objects.bindings]]
 name = "BOARDROOMS"
 class_name = "BoardRoom"
+
+[[env.sandbox.durable_objects.bindings]]
+name = "HANGMAN"
+class_name = "HangRoom"
 
 [[env.sandbox.d1_databases]]
 binding = "DB"
