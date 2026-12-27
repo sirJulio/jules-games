@@ -1,8 +1,9 @@
 // Julio's Chess, the page. Games against the regulars run entirely here (and are kept on this device); games against
 // people are run by the server (src/chess/room.js), and this draws what it sends and sends back moves.
-import { Game, MATE } from "./engine.mjs";
+import { Game } from "./engine.mjs";
 import { BOTS, botById } from "./bots.mjs";
-import { openingName } from "./openings.mjs";
+import { accuracy, chance, judge, turningPoint } from "./review.mjs";
+import { bookLength, openingName } from "./openings.mjs";
 import { pieceSvg, botFace } from "./art.mjs";
 
 const $ = (s, el = document) => el.querySelector(s), app = $("#app"), P = window.JGPlayer;
@@ -197,7 +198,7 @@ function lobby(t) {
 
 // ---------- The table
 function sit(table) { hush(); T = { thinking: false, hint: null, ...table }; view = sel = asking = look = null; confirming = ""; flip = T.me === "b"; }
-const shown = () => { const n = T.g.log.length; if (view == null || view >= n) return T.g; return Game.from(T.g.log.slice(0, view).map((x) => x.uci)); };
+const shown = () => { if (look?.instead && verdict(view)) return better(view); const n = T.g.log.length; if (view == null || view >= n) return T.g; return Game.from(T.g.log.slice(0, view).map((x) => x.uci)); };
 const live = () => view == null || view >= T.g.log.length;
 const myTurn = () => T.me && !T.end && live() && T.g.turn === T.me && !asking;
 const ICON = { first: "M17 5l-7 7 7 7M7 5v14", prev: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", last: "M7 5l7 7-7 7M17 5v14" };
@@ -257,7 +258,7 @@ function arrange(pcs, last) {
 }
 function arrow(g, last) {
   let m = T.hint && live() ? T.hint : null;
-  if (look && view > 0) { const w = verdict(view); if (w && w.best) m = w.best; }
+  if (look && !look.instead && view > 0) { const w = verdict(view); if (w && w.best) m = w.best; }
   const box = $(".arrow"); if (!m) { box.innerHTML = ""; return; }
   const [a, b] = [spot(m.slice(0, 2)), spot(m.slice(2, 4))].map(([x, y]) => [x + 0.5, y + 0.5]), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], e = [b[0] - u[0] * 0.42, b[1] - u[1] * 0.42], n = [-u[1] * 0.26, u[0] * 0.26];
   box.innerHTML = `<g opacity=".88" fill="#0e8f7e" stroke="#0e8f7e"><path d="M${a}L${e}" stroke-width=".17" stroke-linecap="round" fill="none"/><path stroke="none" d="M${b[0] - u[0] * 0.06} ${b[1] - u[1] * 0.06}L${e[0] + n[0]} ${e[1] + n[1]}L${e[0] - n[0]} ${e[1] - n[1]}Z"/></g>`;
@@ -302,7 +303,7 @@ function sidePanel(g, now) {
   if (look) out.push(tools, reviewPanel()); else out.push(...result);
   const name = openingName(T.g.log.slice(0, Math.max(cur, 1)).map((x) => x.san));
   out.push(`<p class="opening">${T.kind === "online" && !T.me ? "You're watching. " : ""}${name}</p>`);
-  const pair = []; for (let i = 0; i < n; i += 2) pair.push(`<li><span>${i / 2 + 1}.</span>${[i, i + 1].filter((k) => k < n).map((k) => { const w = look && verdict(k + 1); return `<button data-k="go" data-v="${k + 1}" ${cur === k + 1 ? 'aria-current="true"' : ""}>${T.g.log[k].san}${w ? `<em class="g${w.grade}" title="${GRADE[w.grade]}">${MARK[w.grade]}</em>` : ""}</button>`; }).join("")}</li>`);
+  const pair = []; for (let i = 0; i < n; i += 2) pair.push(`<li><span>${i / 2 + 1}.</span>${[i, i + 1].filter((k) => k < n).map((k) => { const w = look && verdict(k + 1); return `<button data-k="go" data-v="${k + 1}" ${cur === k + 1 ? 'aria-current="true"' : ""}>${T.g.log[k].san}${w ? `<em class="g${w.missed ? 3 : w.grade}" title="${label(w)}">${w.missed ? "#?" : MARK[w.grade]}</em>` : ""}</button>`; }).join("")}</li>`);
   out.push(`<div class="list ${T.end ? "tall" : ""}">${T.end && n ? `<div class="listhead"><b>Moves</b><button class="btn" data-k="copy">Copy game</button></div>` : ""}<ol class="moves" id="moves">${pair.join("") || `<p>${T.me === "w" ? "You're white, so you go first." : T.me ? `You're black. ${them} goes first.` : "No moves yet."}</p>`}</ol></div>`);
   if (look) out.push(...result); else out.push(tools);
   const act = [`<button class="btn" data-k="flip">Flip board</button>`];
@@ -325,15 +326,14 @@ function promo() {
 }
 
 // ---------- Looking back: how each move changed the chance of winning
-const chance = (cp) => (Math.abs(cp) > MATE - 200 ? (cp > 0 ? 100 : 0) : 100 / (1 + Math.exp(-0.0037 * cp)));    // for white, in percent
 const GRADE = { 1: "Slip", 2: "Mistake", 3: "Howler" }, MARK = { 1: "?!", 2: "?", 3: "??" };
-function verdict(k) {                                         // of move number k (1 is white's first)
-  const a = look?.score[k - 1], b = look?.score[k]; if (a == null || b == null) return null;
-  const drop = (chance(a) - chance(b)) * (k % 2 ? 1 : -1), best = look.best[k - 1], grade = drop >= 25 ? 3 : drop >= 13 ? 2 : drop >= 7 ? 1 : 0;
-  return grade && best !== T.g.log[k - 1].uci ? { grade, best } : null;
-}
+const ucis = () => T.g.log.map((x) => x.uci);
+const verdict = (k) => { const j = look && judge(look, ucis(), k); return j && j.best ? j : null; };          // null when there's nothing to say
+const label = (w) => (w.missed ? "Missed checkmate" : GRADE[w.grade]);
+const better = (k) => { const g = Game.from(ucis().slice(0, k - 1)); g.play(look.best[k - 1]); return g; };      // the game as it could have gone
+const moveNo = (k) => `${Math.ceil(k / 2)}${k % 2 ? "." : "..."} ${T.g.log[k - 1].san}`;
 function review() {
-  look = { score: [], best: [], done: false }; const mine = look, moves = T.g.log.map((x) => x.uci);
+  look = { score: [], best: [], done: false, instead: false, book: bookLength(T.g.log.map((x) => x.san)) }; const mine = look, moves = ucis();
   view = 0; draw();
   think({ kind: "review", moves }, (m) => { if (look !== mine) return; if (m.done) mine.done = true; else { mine.score[m.at] = m.score; mine.best[m.at] = m.best; } draw(); });
 }
@@ -341,15 +341,29 @@ function reviewPanel() {
   const n = T.g.log.length, got = look.score.length, cur = view == null ? n : view, w = cur > 0 && verdict(cur), e = cur > 0 && T.g.log[cur - 1];
   const x = (i) => ((i / n) * 300).toFixed(1), y = (v) => (80 - chance(v) * 0.76 - 2).toFixed(1);
   const line = look.score.map((v, i) => `${x(i)} ${y(v)}`).join("L");
-  const dots = look.score.map((v, i) => { const q = i && verdict(i); return q && q.grade > 1 ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.500" fill="#ff8b7b"/>` : ""; }).join("");
-  const count = (c, gr) => look.score.filter((_, i) => i && (i % 2 ? "w" : "b") === c && verdict(i)?.grade === gr).length;
+  const dots = look.score.map((v, i) => { const q = i && verdict(i); return q && (q.grade > 1 || q.missed) ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.500" fill="#ff8b7b"/>` : ""; }).join("");
+  const count = (c, gr) => look.score.filter((_, i) => { const q = i && (i % 2 ? "w" : "b") === c && verdict(i); return q && (gr === "mate" ? q.missed : !q.missed && q.grade === gr); }).length;
   let text = `Step through with the arrows. The line shows who was ahead: up for white, down for black.`;
-  if (w) { const g = Game.from(T.g.log.slice(0, cur - 1).map((m) => m.uci)); text = `<b>${GRADE[w.grade]}.</b> ${e.san} gave away ground. ${g.play(w.best).san} was better.`; }
+  if (w) {
+    const san = better(cur).log.at(-1).san;
+    text = w.missed === 1 ? `<b>Missed checkmate.</b> ${san} ended it on the spot.` : w.missed ? `<b>Missed checkmate.</b> There was one in ${w.missed} moves, starting with ${san}.` : `<b>${GRADE[w.grade]}.</b> ${e.san} gave away ground. ${san} was better.`;
+    text += ` <button class="link" data-k="instead">${look.instead ? `Back to ${e.san}` : `Show me ${san}`}</button>`;
+  }
+  else if (e && cur <= look.book) text = `<b>${e.san}</b> is a standard opening move.`;
   else if (e && look.best[cur - 1] === e.uci) text = `<b>${e.san}</b> was the best move here.`;
   else if (e && look.score[cur] != null) text = `<b>${e.san}</b> was fine.`;
   return `<svg class="graph" data-k="graph" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Who was ahead through the game"><path d="M0 40H300" stroke="#43507a" stroke-width="1" vector-effect="non-scaling-stroke"/>${line ? `<path d="M0 80L${line}L${x(got - 1)} 80Z" fill="#fffaf0" opacity=".9"/>` : ""}${dots}<path d="M${x(cur)} 0V80" stroke="#4cc9b4" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <p style="min-height:2.9em">${text}</p>
-    ${look.done ? `<table class="tally"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>${[[1, "Slips"], [2, "Mistakes"], [3, "Howlers"]].map(([gr, l]) => `<tr><th scope="row">${l}</th><td>${count("w", gr)}</td><td>${count("b", gr)}</td></tr>`).join("")}</tbody></table>` : `<p class="note">Looked at ${Math.max(0, got - 1)} of ${n} moves so far.</p>`}`;
+    ${look.done ? moments() + `<table class="tally"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody><tr><th scope="row">Accuracy</th>${["w", "b"].map((c) => `<td>${accuracy(look, ucis(), c)}%</td>`).join("")}</tr>${[[1, "Slips"], [2, "Mistakes"], [3, "Howlers"], ["mate", "Missed checkmates"]].map(([gr, l]) => `<tr><th scope="row">${l}</th><td>${count("w", gr)}</td><td>${count("b", gr)}</td></tr>`).join("")}</tbody></table>` : `<p class="note">Looked at ${Math.max(0, got - 1)} of ${n} moves so far.</p>`}`;
+}
+
+// Worth another look: where the game turned, then the missed checkmates and the biggest howlers, in the order they were played
+function moments() {
+  const turn = turningPoint(look, ucis(), T.end?.win), rest = [];
+  for (let k = 1; k <= T.g.log.length; k++) { const w = verdict(k); if (w && k !== turn && (w.missed || w.grade === 3)) rest.push([k, w]); }
+  const keep = rest.sort((a, b) => !!b[1].missed - !!a[1].missed || b[1].drop - a[1].drop).slice(0, 4).sort((a, b) => a[0] - b[0]);
+  const list = [...(turn ? [[turn, "Turning point"]] : []), ...keep.map(([k, w]) => [k, label(w)])];
+  return list.length ? `<div class="moments">${list.map(([k, l]) => `<button class="btn" data-k="go" data-v="${k}" data-b="m${k}" ${view === k ? 'aria-current="true"' : ""}><b>${moveNo(k)}</b><span>${l}</span></button>`).join("")}</div>` : "";
 }
 
 // The game as text in PGN, the format other chess sites and apps can read
@@ -412,7 +426,7 @@ function touch(board) {
   board.addEventListener("pointerup", drop); board.addEventListener("pointercancel", drop);
   board.addEventListener("click", (e) => { if (e.detail === 0) { const b = e.target.closest(".sq"); if (b) tap(b.dataset.s); } });   // keyboard and screen readers
 }
-const go = (v) => { const n = T.g.log.length; v = Math.max(0, Math.min(n, v)); view = v === n && !look ? null : v; sel = null; draw(); };
+const go = (v) => { const n = T.g.log.length; v = Math.max(0, Math.min(n, v)); view = v === n && !look ? null : v; sel = null; if (look) look.instead = false; draw(); };
 
 app.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-k]"); if (!b || b.tagName === "FORM") return;
@@ -436,6 +450,7 @@ app.addEventListener("click", async (e) => {
   else if (k === "flip") { flip = !flip; draw(); }
   else if (k === "promo") commit(asking + v);
   else if (k === "copy") { try { await navigator.clipboard.writeText(pgn()); toast("Game copied. Paste it into any chess site or app."); } catch { prompt("Copy this game:", pgn()); } }
+  else if (k === "instead") { look.instead = !look.instead; draw(); }
   else if (k === "review") review();
   else if (k === "undo") takeBack();
   else if (k === "hint") { const table = T, n = T.g.log.length; T.helped = true; saveBot(); think({ kind: "hint", moves: T.g.log.map((x) => x.uci) }, ({ move }) => { if (T === table && T.g.log.length === n) { T.hint = move; draw(); } }); }

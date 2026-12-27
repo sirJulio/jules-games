@@ -56,4 +56,6 @@ const starts = (long, short) => short.every((m, i) => long[i] === m);
 export function openingName(sans) { const s = plain(sans.slice(0, 12)); let best = ["", []]; for (const l of LINES) if (l[1].length > best[1].length && starts(s, l[1])) best = l; return best[0]; }
 // Moves the book would play next. The four odd first moves at the end have names but aren't worth copying.
 export function bookMoves(sans) { const s = plain(sans); return LINES.slice(0, -4).filter(([, l]) => l.length > s.length && starts(l, s)).map(([, l]) => l[s.length]); }
+// How many of these moves, from the start, are straight out of the book
+export function bookLength(sans) { let n = 0; while (n < sans.length && bookMoves(sans.slice(0, n)).includes(plain([sans[n]])[0])) n++; return n; }
 export { LINES };

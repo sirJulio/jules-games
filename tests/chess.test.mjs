@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, Position, search, START, MATE } from "../public/chess/engine.mjs";
-import { LINES, openingName } from "../public/chess/openings.mjs";
+import { LINES, bookLength, openingName } from "../public/chess/openings.mjs";
 import { BOTS, choose } from "../public/chess/bots.mjs";
+import { accuracy, judge, turningPoint } from "../public/chess/review.mjs";
 import { newGame, move, clocks, flag } from "../src/chess/room.js";
 
 // Counting every possible line of play to a set depth is the standard check of a chess rulebook: the right totals are well known
@@ -82,4 +83,19 @@ test("running out of time at any point leaves the board exactly as it was", () =
     const p = new Position(fen); search(p, { depth: 8, ms: 1e6, stopAfter: n });
     assert.equal(p.fen(), fen, `stopped after ${n}`); assert.equal(p.stack.length, 0);
   }
+});
+test("looking back: turning point, missed checkmates and accuracy", () => {
+  const line = "d4 d5 c4 c6 Nc3 e6 Nf3 f5 Bg5 Be7 Bf4 b6 e3 Bd7 Be2 Bb4 O-O Bd6 Bxd6 g5 Be5 Nf6 Nxg5 Qe7 Bh5+ Kf8 Bf3 dxc4 e4 Na6 exf5 exf5 Re1 Rg8 Bxf6 Qb4 Be7+ Ke8 Bxb4+ Kd8 Nf7+ Kc7 Bd6+ Kc8 Qa4 Nb8 Bxc6 Bxc6 Qxc4 Rxg2+ Kf1 Rg7 Re8+ Kb7 Nd8+ Kc8 Nxc6+ Kd7 Rxb8 Rxb8".split(" ");
+  const g = new Game(), look = { score: [], best: [], book: bookLength(line) };
+  const note = () => { const r = search(g.pos, { depth: 5, ms: 5000, keys: g.keys }); look.score.push(r.score * (g.turn === "w" ? 1 : -1)); look.best.push(r.move); };
+  note(); for (const san of line) { g.play(g.legal().find((m) => { const e = g.play(m); g.back(); return e.san === san; })); note(); }
+  const moves = g.log.map((x) => x.uci);
+  assert.equal(turningPoint(look, moves, "w"), 18, "9...Bd6 lost a bishop");
+  assert.equal(look.book, 4); assert.equal(judge(look, moves, 3).grade, 0, "2. c4 is a standard opening move");
+  const j = judge(look, moves, 59); assert.equal(j.missed, 1); assert.equal(j.best, "e8d8", "30. Rd8 was mate");
+  assert.ok(accuracy(look, moves, "w") > accuracy(look, moves, "b"));
+  // playing the mate, or a different one just as quick, isn't a miss
+  const mate = { score: [MATE - 1, MATE], best: ["a1a8"] };
+  assert.equal(judge(mate, ["a1a8"], 1).missed, 0); assert.equal(judge(mate, ["b1b8"], 1).missed, 0);
+  assert.equal(judge({ score: [MATE - 1, 900], best: ["a1a8"] }, ["b1b7"], 1).missed, 1);
 });
