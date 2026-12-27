@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hangman · Games</title>
+<link rel="icon" href="/icons/hangman.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/hangman-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/hangman-180.png">
+<meta name="description" content="Hangman for two. Race a friend to the same word, set words for each other, or play the bot.">
+<meta name="theme-color" content="#24457d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <a href="./" aria-current="page">Hangman</a></nav>
+  <button type="button" class="round" id="rulesBtn" aria-label="How to play">?</button>
+  <span id="playerChip"></span>
+</header>
+<main id="app"></main>
+<p id="say" class="sr" aria-live="polite"></p>
+<div id="toast" role="alert" hidden></div>
+
+<dialog id="rules" aria-labelledby="rulesT">
+  <h2 id="rulesT">How to play</h2>
+  <p>Guess the hidden word a letter at a time. Each wrong letter adds to the drawing, and the seventh finishes it.</p>
+  <h3>Same word</h3>
+  <p>You both get the same word, 6 to 8 letters long, on your own page. You can see how the other player is going, but not which letters they've tried.</p>
+  <h3>Swap words</h3>
+  <p>You each set a word or phrase for the other to guess, with a hint if you're feeling kind. You can watch them sweat over yours.</p>
+  <h3>Who wins</h3>
+  <p>Fewest wrong guesses takes the round. If that's a tie, whoever finished faster takes it. If neither of you gets the word, nobody scores. First to three rounds wins.</p>
+  <form method="dialog"><button class="btn go">Got it</button></form>
+</dialog>
+
+<script src="/shared/player.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

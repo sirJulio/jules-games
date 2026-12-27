@@ -73,6 +73,27 @@ footer{color:var(--muted);font-size:.85rem}
 .bg-w3{transform-origin:139px 110px;animation:bg-w3 14s infinite}
 @keyframes bg-b2{0%{opacity:1;transform:none}74.29%{opacity:1;transform:none}77.5%{opacity:1;transform:translate(63px,-30px) scale(1.12)}80.71%{opacity:1;transform:translate(126px,17px)}92.14%{opacity:1;transform:translate(126px,17px)}95%{opacity:0;transform:translate(126px,17px)}95.36%{opacity:0;transform:none}98.57%{opacity:1;transform:none}100%{opacity:1;transform:none}}
 .bg-b2{transform-origin:103px 93px;animation:bg-b2 14s infinite}
+/* Hangman: three wrong guesses go up in pen while WOMBAT gets filled in, and he walks free */
+@keyframes hm-s1{0%{opacity:0;stroke-dashoffset:1}8%{opacity:0;stroke-dashoffset:1}8.5%{opacity:1;stroke-dashoffset:1}14%{opacity:1;stroke-dashoffset:0}93%{opacity:1;stroke-dashoffset:0}97%{opacity:0;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:0}}
+.hm-s1{stroke-dasharray:1;animation:hm-s1 11s infinite}
+@keyframes hm-s2{0%{opacity:0;stroke-dashoffset:1}22%{opacity:0;stroke-dashoffset:1}22.5%{opacity:1;stroke-dashoffset:1}28%{opacity:1;stroke-dashoffset:0}93%{opacity:1;stroke-dashoffset:0}97%{opacity:0;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:0}}
+.hm-s2{stroke-dasharray:1;animation:hm-s2 11s infinite}
+@keyframes hm-s3{0%{opacity:0;stroke-dashoffset:1}36%{opacity:0;stroke-dashoffset:1}36.5%{opacity:1;stroke-dashoffset:1}42%{opacity:1;stroke-dashoffset:0}93%{opacity:1;stroke-dashoffset:0}97%{opacity:0;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:0}}
+.hm-s3{stroke-dasharray:1;animation:hm-s3 11s infinite}
+@keyframes hm-o{0%{opacity:0}15%{opacity:0}15.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-o{animation:hm-o 11s infinite}
+@keyframes hm-a{0%{opacity:0}30%{opacity:0}30.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-a{animation:hm-a 11s infinite}
+@keyframes hm-t{0%{opacity:0}43%{opacity:0}43.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-t{animation:hm-t 11s infinite}
+@keyframes hm-w{0%{opacity:0}49%{opacity:0}49.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-w{animation:hm-w 11s infinite}
+@keyframes hm-m{0%{opacity:0}55%{opacity:0}55.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-m{animation:hm-m 11s infinite}
+@keyframes hm-b{0%{opacity:0}61%{opacity:0}61.5%{opacity:1}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-b{animation:hm-b 11s infinite}
+@keyframes hm-man{0%{opacity:0}62%{opacity:0;transform:none}63%{opacity:1;transform:none}66%{transform:translateY(-9px)}69%{transform:none}72%{transform:translateY(-9px)}75%{transform:none}93%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.hm-man{animation:hm-man 11s infinite}
 /* Kris Kringle: snow falls, the present opens and shows who you drew */
 @keyframes kk-snow{100%{transform:translateY(120px)}}
 .kk-far{animation:kk-snow 14s linear infinite}
@@ -243,6 +264,26 @@ footer{color:var(--muted);font-size:.85rem}
       <div class="body">
         <h2>SmukkeGammon</h2>
         <p>Backgammon for two, live over the internet. Send an invite link, or practise against the computer.</p>
+        <div class="tags"><span class="tag">2 players</span><span class="tag">Online</span><span class="tag">vs computer</span></div>
+      </div>
+    </a>
+
+    <a class="tile" href="/hangman/">
+      <div class="art" aria-hidden="true" style="background:#24457d">
+        <svg viewBox="0 0 240 120">
+          <rect width="240" height="120" rx="4" fill="#fdfdf9"/>
+          <path d="M0 12h240M0 24h240M0 36h240M0 48h240M0 60h240M0 72h240M0 84h240M0 96h240M0 108h240" stroke="#cfe0f0"/><path d="M16 0v120" stroke="#eaa6ac" stroke-width="1.5"/>
+          <g fill="none" stroke="#2453a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path class="hm-s1" pathLength="1" d="M28 106q17-2 36 0M41 105q-1-46 1-93"/><path class="hm-s2" pathLength="1" d="M37 13q24-2 50-1M42 30q8-8 17-17"/><path class="hm-s3" pathLength="1" d="M84 13q1 7 0 15"/>
+            <g class="hm-man"><circle cx="84" cy="54" r="10"/><path d="M84 64v22M84 71q-8-5-13-13M84 71q8-5 13-13M84 86l-8 19M84 86l9 19M80.500 52v1.500M87.500 52v1.500M80 57.500q4 4 8 0"/></g>
+          </g>
+          <path d="M104 78h16M124 78h16M144 78h16M164 78h16M184 78h16M204 78h16" stroke="#22304a" stroke-width="2.5" stroke-linecap="round"/>
+          <g font-family="'Shantell Sans','Comic Sans MS',Inter,system-ui,sans-serif" font-size="19" font-weight="800" text-anchor="middle" fill="#2453a6"><text class="hm-w" x="112" y="72">W</text><text class="hm-o" x="132" y="72">O</text><text class="hm-m" x="152" y="72">M</text><text class="hm-b" x="172" y="72">B</text><text class="hm-a" x="192" y="72">A</text><text class="hm-t" x="212" y="72">T</text></g>
+        </svg>
+      </div>
+      <div class="body">
+        <h2>Hangman</h2>
+        <p>Race a friend to the same hidden word, or set sneaky ones for each other. Send a link, or play the bot.</p>
         <div class="tags"><span class="tag">2 players</span><span class="tag">Online</span><span class="tag">vs computer</span></div>
       </div>
     </a>

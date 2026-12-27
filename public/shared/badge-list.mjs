@@ -2,7 +2,7 @@
 // Used by the browser (badges.mjs) and by the Worker (src/badges.js), so both always agree on what exists.
 //
 // by: "game"   the page reports it when a game ends (rules below); the Worker also works out what it can from saved scores
-//     "server" only the Worker can award it (Heaps Dodgy Can't, and badges about other badges)
+//     "server" only the Worker can award it (Heaps Dodgy Can't, Hangman, and badges about other badges)
 const B = (id, name, how, quip, tier, art, by = "game") => ({ id, name, how, quip, tier, art, by });
 const [b, s, g] = ["bronze", "silver", "gold"];
 
@@ -65,6 +65,13 @@ export const GROUPS = [
     B("cw-clean", "Inked In", "Finish without a single check or reveal.", "Pen, not pencil.", s, "ink"),
     B("cw-week", "Creature of Habit", "Finish seven days running.", "Same time tomorrow?", s, "habit"),
     B("cw-month", "Part of the Furniture", "Finish 30 days running.", "We've put your name on the chair.", g, "chair"),
+  ] },
+  { id: "hangman", name: "Hangman", href: "/hangman/", colour: "#2f62b5", badges: [
+    B("hm-first", "Cut Loose", "Win your first match.", "Dusted off and walking away.", b, "loose", "server"),
+    B("hm-clean", "Not a Scratch", "Solve a word without a single wrong guess.", "They never even got the pencil out.", s, "unscratched", "server"),
+    B("hm-thread", "By a Thread", "Solve a word with one wrong guess left.", "Breathe out.", s, "thread", "server"),
+    B("hm-stump", "Lost for Words", "In swap words, set a word that beats a friend, or the medium or hard bot.", "They'll be looking that one up.", s, "stump", "server"),
+    B("hm-nil", "Three-Nil", "Win a match three rounds to nil against a friend, or the medium or hard bot.", "Not even close.", g, "nil", "server"),
   ] },
   { id: "site", name: "Across the whole site", href: "/", colour: "#2f5d4a", badges: [
     B("all-look", "Having a Look Around", "Play three different games.", "Make yourself at home.", b, "compass"),
