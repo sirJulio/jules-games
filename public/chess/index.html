@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Julio's Chess · Games</title>
+<link rel="icon" href="/icons/chess.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/chess-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/chess-180.png">
+<meta name="description" content="Chess with a friend by link, or against six regulars from a kelpie pup to a cassowary.">
+<meta name="theme-color" content="#1b2338">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <nav aria-label="Breadcrumb"><a href="https://jdunne.au/">jdunne.au</a> › <a href="/">Games</a> › <a href="./" aria-current="page">Julio's Chess</a></nav>
+  <button type="button" class="round" id="soundBtn" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path class="on" d="M16 9q2 3 0 6M19 7q4 5 0 10"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+  <button type="button" class="round" id="rulesBtn" aria-label="How to play">?</button>
+  <span id="playerChip"></span>
+</header>
+<main id="app"></main>
+<p id="say" class="sr" aria-live="polite"></p>
+<div id="toast" role="alert" hidden></div>
+
+<dialog id="rules" aria-labelledby="rulesT">
+  <h2 id="rulesT">How to play</h2>
+  <p>Trap the other king so it can't escape: that's checkmate, and the game. Tap a piece to see where it can go, then tap a square, or drag it there.</p>
+  <h3>The less obvious moves</h3>
+  <p><b>Castling:</b> move your king two squares towards a rook and the rook hops over. Neither can have moved, nothing can be in between, and the king can't pass through check.</p>
+  <p><b>En passant:</b> if a pawn jumps two squares and lands beside yours, you can take it as if it had moved one. Only on your very next move.</p>
+  <p><b>Promotion:</b> a pawn that reaches the far side becomes a queen, rook, bishop or knight.</p>
+  <h3>Draws</h3>
+  <p>No legal move without being in check, the same position three times, 50 moves each without a capture or pawn move, or too few pieces left to mate.</p>
+  <h3>Clocks</h3>
+  <p>Clocks start once you've both made a move. Run out and you lose, unless the other side couldn't possibly mate you.</p>
+  <form method="dialog"><button class="btn go">Got it</button></form>
+</dialog>
+
+<script src="/shared/player.js"></script>
+<script type="module" src="game.mjs"></script>
+</body>
+</html>

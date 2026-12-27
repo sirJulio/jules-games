@@ -10,6 +10,7 @@
 // /api/crossword/...    → Daily crossword puzzles and scoreboard (see src/crossword.js)
 // /api/badges           → achievement badges for every game (see src/badges.js)
 // /api/hangman/<code>/ws → WebSocket into a hangman game (see src/hangman/)
+// /api/chess/<code>/ws  → WebSocket into a Julio's Chess game (see src/chess/room.js)
 // /api/dodgy/<code>/ws  → WebSocket into a Heaps Dodgy Can't boardroom (see src/dodgy/)
 
 import { playerRoute } from "./players.js";
@@ -24,6 +25,8 @@ import { dodgyRoute, BoardRoom } from "./dodgy/room.js";
 export { BoardRoom };
 import { hangmanRoute, HangRoom } from "./hangman/room.js";
 export { HangRoom };
+import { chessRoute, ChessRoom } from "./chess/room.js";
+export { ChessRoom };
 
 const CODE = /^[a-z0-9-]{3,40}$/;
 
@@ -67,6 +70,10 @@ export default {
     }
     if (url.pathname.startsWith("/api/hangman/")) {
       const r = await hangmanRoute(req, env, url);
+      if (r) return r;
+    }
+    if (url.pathname.startsWith("/api/chess/")) {
+      const r = await chessRoute(req, env, url);
       if (r) return r;
     }
     return env.ASSETS.fetch(req);

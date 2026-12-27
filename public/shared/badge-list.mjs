@@ -73,6 +73,13 @@ export const GROUPS = [
     B("hm-stump", "Lost for Words", "In swap words, set a word that beats a friend, or the medium or hard bot.", "They'll be looking that one up.", s, "stump", "server"),
     B("hm-nil", "Three-Nil", "Win a match three rounds to nil against a friend, or the medium or hard bot.", "Not even close.", g, "nil", "server"),
   ] },
+  { id: "chess", name: "Julio's Chess", href: "/chess/", colour: "#b8623f", badges: [
+    B("ch-first", "Checkmate, Mate", "Win your first game.", "First king down.", b, "king"),
+    B("ch-regulars", "Met the Regulars", "Beat four different bots without a hint or take-back.", "They've saved you a seat.", s, "table"),
+    B("ch-knight", "Horse Play", "Finish a game with a checkmate by a knight.", "Nobody ever sees the horse coming.", s, "horse"),
+    B("ch-under", "Queen? Nah", "Win after turning a pawn into something other than a queen.", "Show-off.", s, "nah"),
+    B("ch-tempest", "Bird Whisperer", "Beat Tempest without a hint or take-back.", "She'd like a word outside.", g, "bird"),
+  ] },
   { id: "site", name: "Across the whole site", href: "/", colour: "#2f5d4a", badges: [
     B("all-look", "Having a Look Around", "Play three different games.", "Make yourself at home.", b, "compass"),
     B("all-round", "All-Rounder", "Earn a badge in every game that has them.", "Bats, bowls, does crosswords.", s, "cricket", "server"),
@@ -115,6 +122,9 @@ const RULES = {
   mahjong: (f, mark) => f.won && [f.mode === "classic" ? "mj-classic" : "mj-quick", f.mode === "classic" && f.helped === false && "mj-pure", mark("mj-boards", f.board).length >= 25 && "mj-many"],
   // onDay: solved on the puzzle's own date, so a streak can't be made up from the archive in one sitting
   words: (f, mark) => f.won && ["wg-first", f.mistakes === 0 && "wg-perfect", f.mistakes === 3 && "wg-close", f.mistakes === 0 && f.onDay && run(mark("wg-perfect-days", f.date), f.date) >= 5 && "wg-streak"],
+  // bot: which regular, or null for a person. mateBy: the piece that gave checkmate
+  chess: (f, mark) => f.won && f.moves > 1 && ["ch-first", f.how === "checkmate" && f.mateBy === "n" && "ch-knight", f.under && "ch-under",
+    f.bot && !f.helped && mark("ch-bots", f.bot).length >= 4 && "ch-regulars", f.bot === "tempest" && !f.helped && "ch-tempest"],
   crossword: (f, mark) => {
     if (!f.won) return;
     const days = f.onDay ? run(mark("cw-days", f.date), f.date) : 0;

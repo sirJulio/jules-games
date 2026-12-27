@@ -20,6 +20,8 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `src/dodgy/` — its server side: `engine.js` (the rules), `bots.js`, `words.js` (policies, table talk, signs, headlines) and `room.js` (the `BoardRoom` Durable Object)
 - `public/hangman/` — Hangman (games.jdunne.au/hangman) for two people, or one and a bot
 - `src/hangman/` — its server side: `engine.js` (the rules), `bot.js`, `words.js` (words the game picks), `dictionary.js` (words the bot knows), `badges.js` and `room.js` (the `HangRoom` Durable Object)
+- `public/chess/` — Julio's Chess (games.jdunne.au/chess): `engine.mjs` (the rules and the search, shared with the server), `bots.mjs` (the six regulars), `thinker.mjs` (bots think in the background), `openings.mjs`, `art.mjs` (pieces and faces), `game.mjs` (the page)
+- `src/chess/room.js` — online chess: the `ChessRoom` Durable Object, with the clocks
 - `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
@@ -58,7 +60,7 @@ To play the computer, sit at one colour and tap **Invite bot as** the other.
 
 ## Adding a game
 
-Put it in its own folder under `public/` (for example `public/chess/index.html`) and add a tile for it to `public/index.html`. Redeploy with `npm run deploy`.
+Put it in its own folder under `public/` (for example `public/draughts/index.html`) and add a tile for it to `public/index.html`. Redeploy with `npm run deploy`.
 
 Every game uses the same sign-in. Add `<script src="/shared/player.js"></script>`, put `<span id="playerChip"></span>` in the header and call `JGPlayer.mount(document.getElementById("playerChip"))`. For scores, send `JGPlayer.id()` and `JGPlayer.name()` (call `await JGPlayer.ensure()` first to ask for a name), and on the server refuse a name kept with someone else's PIN with `nameTaken()` from `src/players.js`, answering 409. Add the new score table to `mergeScores()` in `src/players.js`, so scores follow a player who signs in on another device. Don't keep your own player id or name in localStorage.
 
@@ -91,7 +93,7 @@ Achievement badges for every game, kept in D1 (tables `badges` and `badge_pins`,
 - `src/badges.js`: storage, badges that saved scores already prove, and pinned badges on scoreboards.
 - `src/dodgy/badges.js` and `src/hangman/badges.js`: Heaps Dodgy Can't and Hangman, worked out on the server when a game or round ends.
 
-A new game needs a group in `badge-list.mjs`, a drawing per badge, a rule, and one call when a game ends: `JGBadges.finish("chess", { won: true })`. A new game also means All-Rounder and Clean Sweep need it, for anyone who hasn't earned them yet.
+A new game needs a group in `badge-list.mjs`, a drawing per badge, a rule, and one call when a game ends: `JGBadges.finish("draughts", { won: true })`. A new game also means All-Rounder and Clean Sweep need it, for anyone who hasn't earned them yet.
 
 ```
 POST /api/badges       {player,earned:[ids]}   what this player has, after adding anything new
@@ -145,6 +147,14 @@ Each four-letter room is a `HangRoom` Durable Object holding the match. The hidd
 - If someone drops out for 20 seconds, the other can let the bot fill in until they're back.
 
 `node tests/hangman-sim.mjs` plays bots and modelled players against each other and prints how close the matches are. To change how hard a bot is, edit `LEVELS` in `src/hangman/bot.js` and run it again. Then run `node --test tests/hangman.test.mjs`.
+
+## Julio's Chess
+
+Games against the regulars run entirely in the browser, so they cost the server nothing, and are kept on the device. Each five-letter room for two people is a `ChessRoom` Durable Object that checks every move and keeps the clocks. Anyone else with the link can watch. Rooms are deleted 60 days after the last move.
+
+- Clock choices are `TIMES` in `src/chess/room.js`, with their labels in `public/chess/game.mjs`. Clocks start once both sides have moved.
+- To change how hard a bot is, edit its `depth` (moves it looks ahead) and `wobble` (how far from the best move it strays) in `public/chess/bots.mjs`. `node tests/chess-sim.mjs 20` plays each bot against the one below it (about 7 minutes).
+- `node --test tests/chess.test.mjs` checks the rules against the well-known move counts.
 
 ## Run locally
 

@@ -43,6 +43,15 @@ class_name = "HangRoom"
 tag = "v4"
 new_sqlite_classes = ["HangRoom"]
 
+# Julio's Chess games, one Durable Object per room code (src/chess/room.js)
+[[durable_objects.bindings]]
+name = "CHESS"
+class_name = "ChessRoom"
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["ChessRoom"]
+
 # Players (name + PIN). Table "players"; see claim() in src/worker.js
 [[d1_databases]]
 binding = "DB"
@@ -69,6 +78,10 @@ class_name = "BoardRoom"
 [[env.sandbox.durable_objects.bindings]]
 name = "HANGMAN"
 class_name = "HangRoom"
+
+[[env.sandbox.durable_objects.bindings]]
+name = "CHESS"
+class_name = "ChessRoom"
 
 [[env.sandbox.d1_databases]]
 binding = "DB"
