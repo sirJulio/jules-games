@@ -60,9 +60,9 @@ function think(msg, cb) {
 function hush() { if (worker && waiting.size) { worker.terminate(); worker = null; } waiting.clear(); }
 
 // ---------- Playing a regular
-const saveBot = () => store.set("bot", { bot: T.bot, me: T.me, moves: T.g.log.map((x) => x.uci), end: T.end, helped: T.helped });
+const saveBot = () => store.set("bot", { bot: T.bot, me: T.me, moves: T.g.log.map((x) => x.uci), end: T.end, helped: T.helped, on: T.on });
 function startBot(id, col) { sit({ kind: "bot", bot: id, me: col === "r" ? (Math.random() < 0.5 ? "w" : "b") : col, g: new Game(), end: null, helped: false }); saveBot(); draw(); botTurn(); }
-function resumeBot() { const s = store.get("bot"); if (!s) return home(); try { sit({ kind: "bot", bot: botById(s.bot).id, me: s.me, g: Game.from(s.moves), end: s.end, helped: s.helped }); } catch { store.set("bot", null); return home(); } draw(); botTurn(); }
+function resumeBot() { const s = store.get("bot"); if (!s) return home(); try { sit({ kind: "bot", bot: botById(s.bot).id, me: s.me, g: Game.from(s.moves), end: s.end, helped: s.helped, on: s.on }); } catch { store.set("bot", null); return home(); } draw(); botTurn(); }
 function botTurn() {
   if (T?.kind !== "bot" || T.end || T.g.turn === T.me || T.thinking) return;
   const table = T, at = T.g.log.length, began = performance.now();
@@ -74,7 +74,7 @@ function botTurn() {
 }
 function takeBack() {
   if (!T.g.log.length) return;
-  hush(); T.thinking = false; T.helped = true; T.end = null; look = null;
+  hush(); T.thinking = false; T.helped = true; T.end = T.on = null; look = null;
   do T.g.back(); while (T.g.log.length && T.g.turn !== T.me);
   view = sel = T.hint = null; saveBot(); draw(); botTurn();
 }
@@ -92,7 +92,7 @@ function made(e) {
 }
 const speak = (e) => e.castle ? "castles" + (e.check ? ", check" : "") : `${NAMES[e.piece]} ${e.captured ? "takes " + NAMES[e.captured] + " on " : "to "}${e.to}${e.promo ? ", becomes a " + NAMES[e.promo] : ""}${e.san.endsWith("#") ? ", checkmate" : e.check ? ", check" : ""}`;
 function ended(end) {
-  T.end = end; sel = null; T.hint = null; asking = null;
+  T.end = end; T.on = new Date().toLocaleDateString("en-CA").replaceAll("-", "."); sel = null; T.hint = null; asking = null;
   if (end.how === "abort") return;
   const won = !!T.me && end.win === T.me; setTimeout(() => knock(won ? "won" : "over"), 250);
   if (T.me) {
@@ -288,22 +288,23 @@ setInterval(tickClocks, 100);
 const HOW = { checkmate: "by checkmate", resign: "by resignation", time: "on time" };
 const DRAWN = { stalemate: "Stalemate: no legal move, and no check.", repetition: "The same position came up three times.", fifty: "50 moves each without a capture or a pawn move.", material: "Not enough pieces left for a checkmate.", agreed: "You agreed to a draw.", time: "The clock ran out, but there weren't enough pieces left to mate.", abort: "Nobody loses a game that barely started." };
 function sidePanel(g, now) {
-  const n = T.g.log.length, cur = view == null ? n : view, out = [], them = T.kind === "bot" ? botById(T.bot).name : T.me ? esc(T.seats[other(T.me)].name) : "";
+  const n = T.g.log.length, cur = view == null ? n : view, out = [], result = [], them = T.kind === "bot" ? botById(T.bot).name : T.me ? esc(T.seats[other(T.me)].name) : "";
   if (T.end) {
     const { win, how } = T.end, won = T.me && win === T.me;
     const head = how === "abort" ? "Game called off" : win == null ? "It's a draw" : won ? "You win!" : T.me ? `${them} wins` : `${esc(T.seats[win].name)} wins`;
     const why = win == null ? DRAWN[how] : `${said(win)} won ${HOW[how]}, in ${Math.ceil(n / 2)} moves.`;
     announce(`${head}. ${why}`);
     const again = !T.me ? "" : T.kind === "bot" ? `<button class="btn go" data-k="again">Play again</button>` : T.again[T.me] ? `<span class="note">Waiting for ${them}…</span>` : `<button class="btn go" data-k="rematch">${T.again[other(T.me)] ? "Accept rematch" : "Rematch"}</button>`;
-    out.push(`<div class="end ${won ? "won" : ""}"><h2>${head}</h2><p>${why}</p><div class="row">${again}${n > 3 && !look ? `<button class="btn" data-k="review">Look back over it</button>` : ""}<button class="btn" data-k="leave">Leave</button></div></div>`);
+    result.push(`<div class="end ${won ? "won" : ""}"><h2>${head}</h2><p>${why}</p><div class="row">${again}${n > 3 && !look ? `<button class="btn" data-k="review">Look back over it</button>` : ""}<button class="btn" data-k="leave">Leave</button></div></div>`);
   } else if (T.kind === "online" && T.me && T.draw === other(T.me)) out.push(`<div class="end"><p><b>${them} offers a draw.</b></p><div class="row"><button class="btn go" data-k="draw">Accept</button><button class="btn" data-k="nodraw">Play on</button></div></div>`);
   const tools = `<div class="tools">${[["first", 0, "Start"], ["prev", cur - 1, "Back a move"], ["next", cur + 1, "Forward a move"], ["last", n, "Latest move"]].map(([k, v, l]) => `<button class="btn" data-k="go" data-v="${v}" data-b="${k}" aria-label="${l}" ${v < 0 || v > n || v === cur ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg></button>`).join("")}</div>`;
-  if (look) out.unshift(tools, reviewPanel());            // stepping through comes first, right under the board on a phone
+  // looking back, stepping through comes first, right under the board on a phone, and the result goes last
+  if (look) out.push(tools, reviewPanel()); else out.push(...result);
   const name = openingName(T.g.log.slice(0, Math.max(cur, 1)).map((x) => x.san));
   out.push(`<p class="opening">${T.kind === "online" && !T.me ? "You're watching. " : ""}${name}</p>`);
   const pair = []; for (let i = 0; i < n; i += 2) pair.push(`<li><span>${i / 2 + 1}.</span>${[i, i + 1].filter((k) => k < n).map((k) => { const w = look && verdict(k + 1); return `<button data-k="go" data-v="${k + 1}" ${cur === k + 1 ? 'aria-current="true"' : ""}>${T.g.log[k].san}${w ? `<em class="g${w.grade}" title="${GRADE[w.grade]}">${MARK[w.grade]}</em>` : ""}</button>`; }).join("")}</li>`);
-  out.push(`<ol class="moves" id="moves">${pair.join("") || `<p>${T.me === "w" ? "You're white, so you go first." : T.me ? `You're black. ${them} goes first.` : "No moves yet."}</p>`}</ol>`);
-  if (!look) out.push(tools);
+  out.push(`<div class="list ${T.end ? "tall" : ""}">${T.end && n ? `<div class="listhead"><b>Moves</b><button class="btn" data-k="copy">Copy game</button></div>` : ""}<ol class="moves" id="moves">${pair.join("") || `<p>${T.me === "w" ? "You're white, so you go first." : T.me ? `You're black. ${them} goes first.` : "No moves yet."}</p>`}</ol></div>`);
+  if (look) out.push(...result); else out.push(tools);
   const act = [`<button class="btn" data-k="flip">Flip board</button>`];
   if (T.me && !T.end) {
     if (T.kind === "bot") act.push(`<button class="btn" data-k="hint" ${myTurn() ? "" : "disabled"}>Hint</button>`, `<button class="btn" data-k="undo" ${T.g.log.some((_, i) => (i % 2 ? "b" : "w") === T.me) ? "" : "disabled"}>Take back</button>`);
@@ -313,7 +314,7 @@ function sidePanel(g, now) {
   if (!T.end) act.push(`<button class="btn" data-k="leave">Leave</button>`);
   out.push(`<div class="row">${act.join("")}</div>`);
   const before = $("#moves"), keep = before && [before.scrollLeft, before.scrollTop], html = out.join("");
-  if (panels.side !== html) { panel("side", html); const box = $("#moves"); if (keep) [box.scrollLeft, box.scrollTop] = keep; const c = $("[aria-current]", box); if (c) { const li = c.closest("li"); box.scrollLeft = li.offsetLeft - box.offsetLeft - box.clientWidth / 2 + li.clientWidth / 2; box.scrollTop = li.offsetTop - box.offsetTop - box.clientHeight / 2; } }
+  if (panels.side !== html) { panel("side", html); const box = $("#moves"); if (keep) [box.scrollLeft, box.scrollTop] = keep; const c = $("[aria-current]", box); if (c) { const li = c.closest("li"); box.scrollLeft = li.offsetLeft - box.offsetLeft - box.clientWidth / 2 + li.clientWidth / 2; box.scrollTop = li.offsetTop - box.offsetTop - box.clientHeight / 2; } else if (!cur) box.scrollLeft = box.scrollTop = 0; }
   const bar = $("#evalbar"), v = look?.score[cur]; bar.hidden = !look; bar.classList.toggle("flip", flip); if (v != null) $("i", bar).style.height = chance(v) + "%";
 }
 function promo() {
@@ -349,6 +350,16 @@ function reviewPanel() {
   return `<svg class="graph" data-k="graph" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Who was ahead through the game"><path d="M0 40H300" stroke="#43507a" stroke-width="1" vector-effect="non-scaling-stroke"/>${line ? `<path d="M0 80L${line}L${x(got - 1)} 80Z" fill="#fffaf0" opacity=".9"/>` : ""}${dots}<path d="M${x(cur)} 0V80" stroke="#4cc9b4" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <p style="min-height:2.9em">${text}</p>
     ${look.done ? `<table class="tally"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>${[[1, "Slips"], [2, "Mistakes"], [3, "Howlers"]].map(([gr, l]) => `<tr><th scope="row">${l}</th><td>${count("w", gr)}</td><td>${count("b", gr)}</td></tr>`).join("")}</tbody></table>` : `<p class="note">Looked at ${Math.max(0, got - 1)} of ${n} moves so far.</p>`}`;
+}
+
+// The game as text in PGN, the format other chess sites and apps can read
+function pgn() {
+  const who = (c) => (T.kind === "online" ? T.seats[c].name : c === T.me ? P.name() || "Me" : botById(T.bot).name).replace(/["\\]/g, "");
+  const { win, how } = T.end, score = how === "abort" ? "*" : win === "w" ? "1-0" : win === "b" ? "0-1" : "1/2-1/2";
+  const tags = { Event: "Julio's Chess", Site: location.host, Date: T.on || "????.??.??", Round: "-", White: who("w"), Black: who("b"), Result: score };
+  const words = [...T.g.log.flatMap((e, i) => (i % 2 ? [e.san] : [`${i / 2 + 1}.`, e.san])), score], lines = [""];
+  for (const w of words) { if ((lines.at(-1) + " " + w).length > 78) lines.push(w); else lines[lines.length - 1] = (lines.at(-1) + " " + w).trim(); }
+  return Object.entries(tags).map(([k, v]) => `[${k} "${v}"]`).join("\n") + "\n\n" + lines.join("\n") + "\n";
 }
 
 // ---------- Moving the pieces: tap then tap, or drag
@@ -424,6 +435,7 @@ app.addEventListener("click", async (e) => {
   else if (k === "graph") { const r = b.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * T.g.log.length)); }
   else if (k === "flip") { flip = !flip; draw(); }
   else if (k === "promo") commit(asking + v);
+  else if (k === "copy") { try { await navigator.clipboard.writeText(pgn()); toast("Game copied. Paste it into any chess site or app."); } catch { prompt("Copy this game:", pgn()); } }
   else if (k === "review") review();
   else if (k === "undo") takeBack();
   else if (k === "hint") { const table = T, n = T.g.log.length; T.helped = true; saveBot(); think({ kind: "hint", moves: T.g.log.map((x) => x.uci) }, ({ move }) => { if (T === table && T.g.log.length === n) { T.hint = move; draw(); } }); }
