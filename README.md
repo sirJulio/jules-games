@@ -20,7 +20,7 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `src/dodgy/` — its server side: `engine.js` (the rules), `bots.js`, `words.js` (policies, table talk, signs, headlines) and `room.js` (the `BoardRoom` Durable Object)
 - `public/hangman/` — Hangman (games.jdunne.au/hangman) for two people, or one and a bot
 - `src/hangman/` — its server side: `engine.js` (the rules), `bot.js`, `words.js` (words the game picks), `dictionary.js` (words the bot knows), `badges.js` and `room.js` (the `HangRoom` Durable Object)
-- `public/chess/` — Julio's Chess (games.jdunne.au/chess): `engine.mjs` (the rules and the search, shared with the server), `bots.mjs` (the six regulars), `thinker.mjs` (bots think in the background), `openings.mjs`, `art.mjs` (pieces and faces), `game.mjs` (the page)
+- `public/chess/` — Julio's Chess (games.jdunne.au/chess): `engine.mjs` (the rules and the search, shared with the server), `bots.mjs` (the six regulars), `thinker.mjs` (bots think in the background), `openings.mjs`, `review.mjs` (looking back over a game), `art.mjs` (pieces and faces), `game.mjs` (the page)
 - `src/chess/room.js` — online chess: the `ChessRoom` Durable Object, with the clocks
 - `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
