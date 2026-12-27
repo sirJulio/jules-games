@@ -18,6 +18,8 @@ No accounts are needed. Each room has a code (for example `wombat-482`); anyone 
 - `src/crossword.js` and `src/crossword-puzzles.js` — serves the day's puzzle (never a future one) and its scoreboard; the puzzle bank is built by `scripts/crossword/`
 - `public/heaps-dodgy-cant/` — Heaps Dodgy Can't (games.jdunne.au/heaps-dodgy-cant), a hidden-role boardroom game for 5 to 10 seats, filled by people and bots
 - `src/dodgy/` — its server side: `engine.js` (the rules), `bots.js`, `words.js` (policies, table talk, signs, headlines) and `room.js` (the `BoardRoom` Durable Object)
+- `public/hangman/` — Hangman (games.jdunne.au/hangman) for two people, or one and a bot
+- `src/hangman/` — its server side: `engine.js` (the rules), `bot.js`, `words.js` (words the game picks), `dictionary.js` (words the bot knows), `badges.js` and `room.js` (the `HangRoom` Durable Object)
 - `public/shared/player.js` — one name + PIN sign-in for every game (see **Players** below)
 - `public/404.html` — not-found page
 - `src/worker.js` — the Worker and the `GameRoom` Durable Object
@@ -87,7 +89,7 @@ Achievement badges for every game, kept in D1 (tables `badges` and `badge_pins`,
 - `public/shared/badge-list.mjs`: every badge, and the rules for what a finished game earns. `badge-art.mjs` holds the drawings.
 - `public/shared/badges.mjs`: the shelf, the "New badge" pop-up, and sending badges to the server.
 - `src/badges.js`: storage, badges that saved scores already prove, and pinned badges on scoreboards.
-- `src/dodgy/badges.js`: Heaps Dodgy Can't, worked out on the server when a game ends.
+- `src/dodgy/badges.js` and `src/hangman/badges.js`: Heaps Dodgy Can't and Hangman, worked out on the server when a game or round ends.
 
 A new game needs a group in `badge-list.mjs`, a drawing per badge, a rule, and one call when a game ends: `JGBadges.finish("chess", { won: true })`. A new game also means All-Rounder and Clean Sweep need it, for anyone who hasn't earned them yet.
 
@@ -133,6 +135,16 @@ https://games.jdunne.au/api/crossword/scores?date=2026-12-08
 Each four-letter room is a `BoardRoom` Durable Object that holds the whole game. Phones are only ever sent what their own seat is allowed to know (`view()` in `src/dodgy/engine.js`), and bots decide from that same view. Bots cover for anyone who drops out for 25 seconds. Rooms delete themselves a day or two after everyone leaves.
 
 Add or change policies, table-talk lines, signs and headlines in `src/dodgy/words.js`. Starting share prices, costs, the "too big to fail" prices (`X_LINE`, `X_AFTER`) and the mix of policies (`DECK`) are at the top of `engine.js`. Then run `node --test tests/dodgy.test.mjs`.
+
+## Hangman
+
+Each four-letter room is a `HangRoom` Durable Object holding the match. The hidden word is never sent to someone still guessing it. Rooms are deleted 14 days after everyone leaves.
+
+- **Same word**: both guess one word from `src/hangman/words.js`. **Swap words**: each sets a word for the other.
+- Solving beats not solving, then fewest wrong guesses, then the faster time. Seven wrong guesses each, first to three rounds (`LIVES` and `WINS` in `engine.js`).
+- If someone drops out for 20 seconds, the other can let the bot fill in until they're back.
+
+`node tests/hangman-sim.mjs` plays bots and modelled players against each other and prints how close the matches are. To change how hard a bot is, edit `LEVELS` in `src/hangman/bot.js` and run it again. Then run `node --test tests/hangman.test.mjs`.
 
 ## Run locally
 

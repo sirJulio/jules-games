@@ -9,6 +9,7 @@
 // /api/minesweeper/...  → Minesweeper scoreboards (see src/minesweeper.js)
 // /api/crossword/...    → Daily crossword puzzles and scoreboard (see src/crossword.js)
 // /api/badges           → achievement badges for every game (see src/badges.js)
+// /api/hangman/<code>/ws → WebSocket into a hangman game (see src/hangman/)
 // /api/dodgy/<code>/ws  → WebSocket into a Heaps Dodgy Can't boardroom (see src/dodgy/)
 
 import { playerRoute } from "./players.js";
@@ -21,6 +22,8 @@ import { kkRoute, KKEvent } from "./kk.js";
 export { KKEvent };
 import { dodgyRoute, BoardRoom } from "./dodgy/room.js";
 export { BoardRoom };
+import { hangmanRoute, HangRoom } from "./hangman/room.js";
+export { HangRoom };
 
 const CODE = /^[a-z0-9-]{3,40}$/;
 
@@ -60,6 +63,10 @@ export default {
     }
     if (url.pathname.startsWith("/api/dodgy/")) {
       const r = await dodgyRoute(req, env, url);
+      if (r) return r;
+    }
+    if (url.pathname.startsWith("/api/hangman/")) {
+      const r = await hangmanRoute(req, env, url);
       if (r) return r;
     }
     return env.ASSETS.fetch(req);

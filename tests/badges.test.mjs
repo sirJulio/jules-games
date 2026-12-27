@@ -24,9 +24,9 @@ function d1() {
 const shared = d1();   // src/badges.js makes its tables once, so these tests share a database and use different players
 const call = async (env, path, body) => (await badgesRoute(new Request("https://x" + path, { method: "POST", body: JSON.stringify(body) }), env, new URL("https://x" + path))).json();
 
-test("46 badges, each with a drawing", () => {
-  assert.equal(BADGES.size, 46);
-  assert.equal(new Set(GROUPS.flatMap((g) => g.badges.map((b) => b.name))).size, 46);
+test("51 badges, each with a drawing", () => {
+  assert.equal(BADGES.size, 51);
+  assert.equal(new Set(GROUPS.flatMap((g) => g.badges.map((b) => b.name))).size, 51);
   for (const b of BADGES.values()) { assert.ok(hasArt(b.art), b.id); assert.ok(!badgeSvg(b, b.colour).includes("undefined"), b.id); }
 });
 
